@@ -4,7 +4,8 @@ name: release
 # publishes them here. Actions -> release -> Run workflow, with a version;
 # without one it only brings the README, the manuals and the demo up to date.
 #
-# SRC_TOKEN can read the two source repositories and nothing else. This
+# SRC_TOKEN can read the private source repository and nothing else. It is a
+# secret of the environment "release", which only the main branch may use. This
 # repository and its logs are public: no step prints source, no cache is
 # kept (a cache can be read by a pull request's workflow), and the only
 # artifacts are the packages themselves.
@@ -32,6 +33,7 @@ env:
 jobs:
   check:
     runs-on: ubuntu-24.04
+    environment: release
     outputs:
       sha: ${{ steps.source.outputs.sha }}
     steps:
@@ -60,6 +62,7 @@ jobs:
   build:
     if: inputs.version != ''
     needs: check
+    environment: release
     strategy:
       fail-fast: false
       matrix:
@@ -91,20 +94,10 @@ jobs:
           ref: ${{ needs.check.outputs.sha }}
           token: ${{ secrets.SRC_TOKEN }}
           persist-credentials: false
-      # only the overlay: the signing keys are never on a build machine
-      - uses: actions/checkout@v5
-        with:
-          repository: githubflyideas/traffic66-pro
-          token: ${{ secrets.SRC_TOKEN }}
-          persist-credentials: false
-          path: .pro
-          sparse-checkout: |
-            /overlay/
-          sparse-checkout-cone-mode: false
       - name: Registered features
         run: |
-          bash .pro/overlay/apply.sh .
-          rm -rf .pro
+          bash overlay/apply.sh .
+          rm -rf overlay
       - uses: actions/setup-go@v6
         with:
           go-version: "1.27.5"
@@ -208,6 +201,7 @@ jobs:
   documents:
     # the README, the manuals, the changelog and the demo of that source
     needs: [check, build, old-linux, baseline]
+    environment: release
     if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-24.04
     permissions:

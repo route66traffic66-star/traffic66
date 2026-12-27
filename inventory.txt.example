@@ -22,11 +22,13 @@ host 192.168.1.10 File server
 # reads interface counters (SNMPv2c, IF-MIB) to check the flow numbers
 snmp 192.0.2.1 public
 #
-# product <name> vip=<address>[,<address>...]
+# product <name> vip=<address or network>[,...]
 # a product line: the service addresses (VIPs) billed together on the
 # Traffic statistics page (registered installations); one address belongs
 # to one product line only
 product Shop vip=203.0.113.10,203.0.113.11
+# a customer with whole networks, up to 4,096 addresses
+# product Acme vip=198.51.100.0/23
 #
 # Pricing stands on the product line, after vip=, in any order:
 #   billing=95 commit=300Mbps price=3000/Mbps dir=max
@@ -42,8 +44,8 @@ product Shop vip=203.0.113.10,203.0.113.11
 # A line with no billing fields shows volumes only, no amount.
 # product Public web vip=203.0.113.5 billing=95 commit=300Mbps price=3000/Mbps
 #
-# pool <name> members=<product or address>[,...] billing=...
-# several product lines and single addresses billed as one: the
+# pool <name> members=<product, address or network>[,...] billing=...
+# several product lines, addresses and networks billed as one: the
 # samples are merged first, then the 95th or the total is taken, and
 # the commit or allowance is shared. A member name writes a space
 # as _. The pool's amount is the bill; member lines show no amount

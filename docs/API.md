@@ -76,6 +76,9 @@ and an unknown path with `404` in the same shape.
 
 ## Signing in
 
+Tokens need a licence, Standard or above; without one, or once it has
+ended, they are refused with `403 not_registered`.
+
 A program uses a token of the scope it needs (`read` may only look, `write`
 may do everything the account can), made by an administrator in the
 settings, through `POST /api/tokens` or with `traffic66 gen-token`, sent as
@@ -83,8 +86,10 @@ settings, through `POST /api/tokens` or with `traffic66 gen-token`, sent as
 is kept. A token may carry an expiry (`expires_at` or `expires_in_days` when
 it is made, `-days` on the command line); after it, the token is refused with
 `401 token_expired`. Tokens are listed, made and revoked from a signed-in
-session only: a token of either scope gets `403 session_required` there, so
-a leaked token cannot make copies of itself. A browser session is not meant
+session only, and accounts made, reset and deleted (`/api/users`): a token of
+either scope gets `403 session_required` there, so a leaked token cannot leave
+behind a way in that outlives it. The read-only accounts of customers
+(`/api/readonly`) can be managed with a `write` token. A browser session is not meant
 for programs.
 
 ## When something has to break
@@ -130,15 +135,15 @@ an API token, and a `read` token may only `GET`.
 | POST | `/api/login` | sign in; sets the session cookie (no sign-in) |
 | POST | `/api/logout` | sign out; clears the session cookie (no sign-in) |
 | GET | `/api/loginhint` | what the sign-in page shows: whether the default password is still in use (no sign-in) |
-| GET | `/api/status` | the installation's state: version, collectors, storage, licence |
+| GET | `/api/status` | the installation's state: version, collectors, storage, licence; a read-only account gets the brand and the watermark only |
 | GET | `/metrics` | Prometheus metrics |
 | GET | `/api/manual` | the user manual as Markdown |
 | GET | `/api/manual/images/{name}` | an image of the manual |
 | GET | `/api/me` | the signed-in user |
 | POST | `/api/password` | change the signed-in user's password |
 | GET | `/api/users` | the accounts |
-| POST | `/api/users` | add an account, or reset its password (administrator) |
-| DELETE | `/api/users` | delete an account (administrator); its sessions and tokens end |
+| POST | `/api/users` | add an account, or reset the password of another (administrator, signed in) |
+| DELETE | `/api/users` | delete an account (administrator, signed in); its sessions and tokens end |
 | GET | `/api/tokens` | the API tokens, never their secrets (administrator, signed-in session only) |
 | POST | `/api/tokens` | make an API token; the secret is shown this once (administrator, signed-in session only) |
 | DELETE | `/api/tokens` | revoke an API token (administrator, signed-in session only) |
@@ -151,6 +156,7 @@ an API token, and a `read` token may only `GET`.
 | GET | `/api/threats` | traffic with addresses on the threat lists |
 | GET | `/api/rings` | two-level split: an inner dimension and an outer one within each value |
 | GET | `/api/geolines` | traffic by country pair for the map |
+| GET | `/api/tunnels` | what travelled inside tunnels: how much, over time, the largest tunnels, inner hosts, services and conversations (licence) |
 | GET | `/api/report` | a printable report of the window |
 | GET | `/api/export/rollups` | hourly interface totals as CSV (up to the summary retention) |
 | GET | `/api/ifaces` | the exporters' interfaces with their traffic |
@@ -158,17 +164,29 @@ an API token, and a `read` token may only `GET`.
 | GET | `/api/sources` | the exporters sending to the collectors |
 | POST | `/api/sources/block` | ignore an exporter (administrator) |
 | DELETE | `/api/sources/block` | stop ignoring an exporter (administrator) |
-| POST | `/api/resolve` | reverse DNS names of addresses |
+| POST | `/api/resolve` | names of addresses: of the host or the device in the inventory, else from reverse DNS |
 | GET | `/api/inventory` | the inventory file: product lines, pools, groups, limits (licence) |
 | POST | `/api/inventory` | replace the inventory file (administrator, licence) |
 | POST | `/api/iface` | name an interface (administrator, licence) |
-| GET | `/api/racks` | devices by room and rack |
+| GET | `/api/racks` | devices by room and rack (licence) |
 | GET | `/api/threats/lists` | the threat lists |
 | POST | `/api/threats/lists` | add or replace a threat list (administrator) |
 | POST | `/api/threats/trusted` | replace the trusted addresses (administrator) |
+| GET | `/api/threats/trust` | whether addresses are the operator's own public ones and whether they are trusted already (administrator) |
+| POST | `/api/threats/trust` | trust addresses, so that no list matches them and the marks stored before are not shown, or withdraw the trust of one line (administrator) |
 | POST | `/api/threats/retro` | search the kept flows for a threat list's addresses (administrator, licence) |
+| GET | `/api/library` | the malicious address library in use: where it is from (builtin, updated, cleared), its date and how many addresses it holds and marks |
+| POST | `/api/library` | clear the library, restore the one that came with the program, or update it from its publishers (administrator; updating needs a licence, any of them); 502 upstream if the download fails |
+| GET | `/api/library/search` | look in the library and the threat lists (licence): the first 200 entries, those on the most blacklists first; 400 library_short for fewer than 3 characters |
+| GET | `/api/library/seen` | which of the addresses the same search finds are in this installation's flow records of the last 30 days (licence) |
 | GET | `/api/geopolicy` | the countries/regions traffic with is reported |
 | POST | `/api/geopolicy` | replace the country/region policy (administrator, licence) |
+| GET | `/api/ledger` | the ledger beside the traffic: devices, interfaces, networks, addresses, product lines, one kind at a time (licence) |
+| GET | `/api/ledger/history` | who changed what in the ledger, newest first (administrator, licence) |
+| GET | `/api/ledger/export` | a kind of object as CSV, which an import reads (administrator, licence) |
+| POST | `/api/ledger/item` | add or change one object of the ledger (administrator, licence; how a device is read over SNMP, kind snmp, with any licence) |
+| DELETE | `/api/ledger/item` | delete one object of the ledger; with a device its interfaces and SNMP line (administrator, licence) |
+| POST | `/api/ledger/import` | add and change many objects, all or none (administrator, licence) |
 | DELETE | `/api/threats/lists` | delete a threat list (administrator) |
 | POST | `/api/racks/device` | describe a device and its ports (administrator, licence) |
 | POST | `/api/racks/iface` | describe one port (administrator, licence) |
@@ -177,8 +195,8 @@ an API token, and a `read` token may only `GET`.
 | GET | `/api/watches` | the traffic limits and how they stand (licence) |
 | POST | `/api/watches/test` | try a traffic limit line against the past days; nothing is saved (licence) |
 | GET | `/api/watches/suggest` | propose a ceiling and a floor from how the traffic ran (licence) |
-| GET | `/api/notify` | the traffic alert settings (mail password left out), the sending so far and the addresses watched (administrator, licence) |
-| POST | `/api/notify` | replace the traffic alert settings; an empty smtp_pass keeps the saved one (administrator, licence) |
+| GET | `/api/notify` | the alert settings (mail password and signing secret left out), the sending so far and the addresses watched (administrator, licence) |
+| POST | `/api/notify` | replace the alert settings; an empty smtp_pass or webhook_secret keeps the saved one, and so does a field left out from threats to link (administrator, licence) |
 | POST | `/api/notify/test` | send a test alert with the saved settings (administrator, licence) |
 | GET | `/api/report/mail` | the scheduled report settings and the sending so far (administrator, licence) |
 | POST | `/api/report/mail` | replace the scheduled report settings (administrator, licence) |
@@ -229,6 +247,15 @@ an API token, and a `read` token may only `GET`.
 | GET | `/api/cost/verify` | check the kept cost statements (administrator) |
 | GET | `/api/cost/audit` | the cost book's audit log (administrator) |
 | GET | `/api/cost/margin` | revenue against cost per customer for the cycle containing a day (administrator, licence) |
+| GET | `/api/billing/desk` | cycles to bill, running cycles so far, and unpaid invoices (administrator, licence) |
+| POST | `/api/billing/invoices/run` | issue the invoices of many ended cycles (administrator, licence) |
+| POST | `/api/billing/payments` | book a payment against an invoice (administrator, licence) |
+| DELETE | `/api/billing/payments` | take back a payment booked by mistake (administrator, licence) |
+| POST | `/api/billing/issuer` | who the invoices are from (administrator, licence) |
+| GET | `/api/cost/desk` | cost cycles to close, running ones so far, and unpaid statements (administrator, licence) |
+| POST | `/api/cost/invoices/run` | freeze the cost statements of many ended cycles (administrator, licence) |
+| POST | `/api/cost/payments` | book a payment to a supplier (administrator, licence) |
+| DELETE | `/api/cost/payments` | take back a payment booked by mistake (administrator, licence) |
 | GET | `/api/statements` | the frozen monthly statements (licence) |
 | GET | `/api/statements/file` | one frozen statement (licence) |
 | GET | `/api/statements/verify` | check the frozen statements against their checksums (licence) |

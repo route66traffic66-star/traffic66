@@ -163,7 +163,7 @@ function setBrand(b) {
   document.body.classList.toggle('white', BRAND.white);
   document.querySelectorAll('img.logo').forEach(i => { i.alt = BRAND.name; });
   const h = $('#help');
-  if (h) h.hidden = BRAND.white && !BRAND.link && !(me && me.admin);
+  if (h) h.hidden = !(BRAND.white && BRAND.link) && (isRO() || BRAND.white && !adm());
 }
 // the key for n of something: k_one, k_few, ... where the language has
 // that form, else k itself
@@ -183,6 +183,8 @@ async function loadLang(code) {
   try { localStorage.setItem('t66.lang', code); } catch (e) {}
   regionNames = null;
   document.querySelectorAll('[data-i]').forEach(el => { el.textContent = t(el.dataset.i); });
+  $('#menuClose').setAttribute('aria-label', t('mark.note_close'));
+  $('#nav').setAttribute('aria-label', t('shell.menu'));
   refreshLabel();
   themeLabel();
 }
@@ -219,7 +221,9 @@ function fmtBytes(v) {
   for (const [n, m] of u) if (v >= m) return nf(v / m, v / m < 10 ? 2 : v / m < 100 ? 1 : 0) + ' ' + n;
   return nf(v) + ' B';
 }
-const fmtPct = (v, d = 1) => (v > 0 ? '+' : '') + nf(v * 100, d) + '%';
+// a signed number inside right-to-left text keeps its sign in front
+const signed = x => RTL.has(LANG) ? '\u2066' + x + '\u2069' : x;
+const fmtPct = (v, d = 1) => signed((v > 0 ? '+' : '') + nf(v * 100, d) + '%');
 function fmtAxisBps(v) {
   if (v === 0) return '0';
   for (const [n, m] of [['T', 1e12], ['G', 1e9], ['M', 1e6], ['K', 1e3]]) if (v >= m) return nf(v / m, v / m < 10 && v % m ? 1 : 0) + n;
@@ -242,7 +246,7 @@ const proto = p => PROTO[p] || String(p);
 // A service is "port/protocol"; protocols without ports (ICMP, GRE…) are
 // stored as "0/<protocol number>" and shown by the protocol's name.
 const portLab = k => { const m = /^0\/(\d+)$/.exec(k || ''); return m ? PROTO[m[1]] || 'IP ' + m[1] : k; };
-const ENCAP = ['', 'GRE', 'IPIP', '6in4', 'IPv6-in-IPv6', 'VXLAN', 'GENEVE', 'MPLS'];
+const ENCAP = ['', 'GRE', 'IPIP', '6in4', 'IPv6-in-IPv6', 'VXLAN', 'GENEVE', 'MPLS', 'GTP-U', 'L2TP'];
 const DIRS = {1: 'outbound', 2: 'inbound', 3: 'internal', 4: 'transit'};
 // categorical colours in fixed order (validated for colour-blind readers); a
 // ninth series is folded into "other", never given a recycled colour
@@ -343,6 +347,39 @@ const ICON = {
 const status = (kind, text) => `<span class="st ${kind}">${ICON[kind]}${esc(text)}</span>`;
 const bar = (x, max, col) => `<div class="sb"><span style="width:${Math.max(1.5, max > 0 ? x / max * 100 : 0)}%${col ? ';background:' + col : ''}"></span></div>`;
 
+// stackTables turns the tables that do not fit a phone's screen into one
+// block for each row, every value under the name of its column: read from top
+// to bottom instead of pushed aside. Tables drawn for phones by themselves
+// are left alone, and so are those that fit.
+const phone = matchMedia('(max-width:600px)');
+const STACK_NOT = '.edtab,.lgtab,.fd,.stk,.bltab,.bpcal,.accttable,dialog table,[data-nostack]';
+function stackTables(root) {
+  if (!phone.matches || !root) return;
+  root.querySelectorAll('table').forEach(tb => {
+    if (tb.matches(STACK_NOT) || tb.closest('dialog,[data-nostack]')) return;
+    const head = tb.rows[0], box = tb.parentElement;
+    if (!head || head.cells.length < 4 || ![...head.cells].every(c => c.tagName === 'TH')) return;
+    if (tb.getBoundingClientRect().width <= box.clientWidth + 1 && tb.scrollWidth <= box.clientWidth + 1) return;
+    const labels = [];
+    [...head.cells].forEach(c => { for (let i = 0; i < c.colSpan; i++) labels.push(c.querySelector('.vh') ? '' : c.textContent.replace(/[▲▼↑↓]/g, '').trim()); });
+    [...tb.rows].slice(1).forEach(r => {
+      let i = 0;
+      [...r.cells].forEach(c => { if (c.colSpan === 1 && labels[i] && !c.dataset.l) c.dataset.l = labels[i]; i += c.colSpan; });
+    });
+    head.classList.add('stkh');
+    if (head.querySelector('button,[data-sort],[aria-sort]')) head.classList.add('stksort');
+    tb.classList.add('stk');
+    const n = [...tb.rows].slice(1, 2).flatMap(r => [...r.cells].slice(r.cells[0].matches('.rank') ? 2 : 1)).filter(c => c.dataset.l && !c.matches('.stkbar')).length;
+    if (n > 6 || n % 3 === 0) tb.classList.add('stk3');
+  });
+}
+// tables also change without the page being drawn anew
+{
+  let due = 0;
+  new MutationObserver(() => { if (phone.matches && !due) due = requestAnimationFrame(() => { due = 0; stackTables(document.querySelector('.view.on')); }); })
+    .observe(document.body, {childList: true, subtree: true});
+}
+
 // ------------------------------------------------------------ names
 const names = new Map();      // ip -> name
 const asked = new Set();
@@ -355,11 +392,11 @@ function V(field, val, label) {
   return `<button class="v" data-k="${field}" data-val="${esc(val)}" data-label="${esc(label)}" aria-haspopup="menu">${esc(label)}</button>`;
 }
 async function resolveNames() {
-  const ips = [...new Set([...document.querySelectorAll('.view.on [data-ip]')].map(e => e.dataset.ip))].filter(ip => !names.has(ip) && !asked.has(ip));
+  const all = [...new Set([...document.querySelectorAll('.view.on [data-ip]')].map(e => e.dataset.ip))].filter(ip => !names.has(ip) && !asked.has(ip)), ips = all.slice(0, 300);
   if (!ips.length) return;
   ips.forEach(ip => asked.add(ip));
   try {
-    const res = await fetch('/api/resolve', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ips: ips.slice(0, 300)})});
+    const res = await fetch('/api/resolve', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ips})});
     if (!res.ok) return;
     const m = await res.json();
     for (const [ip, n] of Object.entries(m)) names.set(ip, n);
@@ -369,13 +406,14 @@ async function resolveNames() {
       const n = names.get(el.dataset.ip);
       if (n && !el.querySelector('.ip')) el.innerHTML = esc(n) + ` <span class="ip">${esc(el.dataset.ip)}</span>`;
     });
+    if (all.length > ips.length) resolveNames();
   } catch (e) {}
 }
 
 // ------------------------------------------------------------ state & API
 // the billing page is called Customer billing
-const navKey = v => v === 'billing' ? 'nav.custbilling' : v === 'tokens' ? 'acct.tok_title' : 'nav.' + v;
-const VIEWS = ['help', 'account', 'tokens', 'auth', 'license', 'integrations', 'overview', 'findings', 'topn', 'traffic', 'sankey', 'geo', 'threats', 'records', 'cleanup', 'sandbox', 'ifaces', 'names', 'sources', 'geodb', 'ssl', 'detail', 'billing'];
+const navKey = v => v === 'billing' ? (isRO() ? 'bill.tab_usage' : 'nav.custbilling') : v === 'tokens' ? 'acct.tok_title' : 'nav.' + v;
+const VIEWS = ['help', 'account', 'tokens', 'auth', 'license', 'integrations', 'overview', 'findings', 'topn', 'traffic', 'sankey', 'geo', 'threats', 'library', 'records', 'tunnels', 'cleanup', 'sandbox', 'ifaces', 'names', 'sources', 'geodb', 'ssl', 'detail', 'billing'];
 const RANGES = ['15m', '30m', '1h', '6h', '12h', '24h', '7d', '30d'];
 // The selector's short labels, the same in every language (M minutes,
 // H hours, D days, W weeks); the full name is the button's tooltip.
@@ -392,19 +430,19 @@ const REFRESH_MS = {'15m': 20000, '30m': 30000, '1h': 30000, '6h': 60000, '12h':
 // The pages that show incoming data. The others (help, the account, the
 // asset and name pages, data cleanup, the sandbox, the bill) change when
 // somebody changes them, not on their own.
-const LIVE_VIEWS = new Set(['overview', 'findings', 'topn', 'traffic', 'detail', 'sankey', 'geo', 'threats', 'records', 'ifaces', 'sources']);
+const LIVE_VIEWS = new Set(['overview', 'findings', 'topn', 'traffic', 'detail', 'sankey', 'geo', 'threats', 'records', 'tunnels', 'ifaces', 'sources']);
 
 const state = {v: 'overview', r: '24h', f: [], dim: 'conv', ifc: null, ifdir: 'both', ifod: '', ifx: [], sort: {k: 'wire', asc: false}, det: null};
 function readHash() {
   const p = new URLSearchParams(location.hash.slice(1));
   if (VIEWS.includes(p.get('v'))) state.v = p.get('v');
   // the tab of the billing and integrations pages is in the address
-  if (state.v === 'billing') state.bt = p.get('bt') || 'usage';
+  if (state.v === 'billing') state.bt = p.get('bt') || '';
   if (state.v === 'integrations') state.it = p.get('it') || 'syslog';
-  // the inventory is a tab of the billing page
-  if (state.v === 'names') { state.v = 'billing'; state.bt = 'inventory'; }
-  // device locations left the inventory; old links land on it
-  if (['racks', 'ledger'].includes(p.get('v'))) { state.v = 'billing'; state.bt = 'inventory'; }
+  // the ledger was a tab of the billing page, and the racks a page
+  if (['racks', 'ledger'].includes(p.get('v')) || (state.v === 'billing' && state.bt === 'inventory')) state.v = 'names';
+  if (state.v === 'names') state.lt = p.get('lt') || 'device';
+  if (state.v === 'library') state.lq = p.get('q') || '';
   if (RANGES.includes(p.get('r'))) state.r = p.get('r');
   if (p.get('r') === 'custom' && +p.get('from') > 0 && +p.get('to') > +p.get('from')) { state.r = 'custom'; state.cf = +p.get('from'); state.ct = +p.get('to'); }
   if (p.get('dim')) state.dim = p.get('dim');
@@ -430,15 +468,17 @@ function writeHash(push) {
   if (state.v === 'records' && state.rl) p.set('live', '1');
   if (state.ifv && state.ifv !== 'all' && IFV_VIEWS.has(state.v)) p.set('if', state.ifv);
   if (state.v === 'traffic') { if (state.ra === 'client') p.set('ra', 'client'); }
-  if (state.v === 'billing' && state.bt && state.bt !== 'usage') p.set('bt', state.bt);
+  if (state.v === 'billing' && state.bt && state.bt !== 'desk') p.set('bt', state.bt);
   if (state.v === 'integrations' && state.it && state.it !== 'syslog') p.set('it', state.it);
+  if (state.v === 'names' && state.lt && state.lt !== 'device') p.set('lt', state.lt);
+  if (state.v === 'library' && state.lq) p.set('q', state.lq);
   if (state.v === 'detail' && state.det) p.set('d', state.det.f + ':' + state.det.v);
   if (state.f.length) p.set('f', state.f.map(x => (x.neg ? '!' : '') + encodeURIComponent(x.f) + ':' + encodeURIComponent(x.v)).join(','));
   const h = '#' + p.toString();
   if (push && h !== location.hash) history.pushState(null, '', h); else history.replaceState(null, '', h);
 }
 // pages whose data can come from the sandbox (uploaded capture files)
-const SB_DATA = new Set(['overview', 'topn', 'sankey', 'series', 'records', 'threats', 'findings', 'rings', 'geolines']);
+const SB_DATA = new Set(['overview', 'topn', 'sankey', 'series', 'records', 'tunnels', 'threats', 'findings', 'rings', 'geolines']);
 const inSB = () => state.ds === 'sb' && sbInfo.ready;
 let sbInfo = {files: [], ready: false};
 // started as "traffic66 file.pcap": there is no live data, only the files
@@ -462,31 +502,34 @@ let lic = null;
 // the demo); from /api/status
 let paidFlag = false;
 const paid = () => paidFlag;
-// the pages that are a registered feature, and the settings tab that is
-const PAID_VIEWS = {billing: 'billing', ifaces: 'recon', findings: 'findings', names: 'inventory'};
-// markPaidNav shows the licensed pages in a lighter tone while they are
-// closed; they stay in the menu and open to a description of the page
+// and, apart from the pages: what a provider needs for its customers (MSP),
+// and what comes with any licence
+let customersFlag = false, licensedFlag = false;
+const customersOpen = () => customersFlag;
+const licensed = () => licensedFlag;
+// the pages that are a registered feature, and the settings tab that is;
+// the interface check comes with any licence, the others from Enterprise up
+const PAID_VIEWS = {billing: 'billing', ifaces: 'recon', findings: 'findings', names: 'inventory', tunnels: 'tunnels'};
+const viewOpen = v => v === 'ifaces' ? licensed() : paid();
+// markPaidNav draws the menu (nav.js) with the pages the licence keeps shut
+// after the others; they open to a description of the page.
 function markPaidNav() {
-  for (const v of Object.keys(PAID_VIEWS)) {
-    const b = document.querySelector(`#nav [data-v="${v}"], nav [data-v="${v}"]`);
-    if (b) b.classList.toggle('navlocked', !paid());
-  }
+  if (!me) return;
+  const shut = new Set(Object.keys(PAID_VIEWS).filter(v => !viewOpen(v)));
   // everything on Integrations needs a licence: syslog, embedded charts
   // and read-only accounts
-  const syslog = !!(lic && lic.registered && (lic.features || []).includes('syslog'));
-  const ib = document.querySelector('#nav [data-v="integrations"], nav [data-v="integrations"]');
-  if (ib) ib.classList.toggle('navlocked', !paid() && !syslog);
+  if (!paid() && !(lic && lic.registered && (lic.features || []).includes('syslog'))) shut.add('integrations');
+  T66Nav.arrange(me.user || '', shut, isRO(), t);
 }
 // paidPage is what a registered page shows while it is closed: what the
 // page does, and the way to registration
 function paidPage(el, view) {
-  const f = PAID_VIEWS[view];
-  el.innerHTML = `<div class="grid"><div class="panel c12"><div class="paywall">
-    <h2>${esc(t(navKey(view)))}</h2>
-    <p>${esc(t('pay.lead_' + f))}</p>
-    <p class="muted">${esc(t('pay.note'))}</p>
-    <a class="btn primary" href="#v=license">${esc(t('pay.btn'))}</a></div></div></div>`;
+  el.innerHTML = `<div class="grid"><div class="panel c12">${paywall(t(navKey(view)), t('pay.lead_' + PAID_VIEWS[view]), view === 'ifaces' ? 'pay.note_std' : undefined)}</div></div>`;
 }
+// paywall says what a closed part does, which licences have it, and the way
+// to registration.
+const paywall = (title, lead, note = 'pay.note') => `<div class="paywall"><h2>${esc(title)}</h2><p>${esc(lead)}</p>
+    <p class="muted">${esc(t(note))}</p><a class="btn primary" href="#v=license">${esc(t('pay.btn'))}</a></div>`;
 let waiting = null;  // what the collector is still waiting for, from /api/status
 let setup = null;    // sources, UDP ports and addresses, for the first-run guide
 
@@ -544,6 +587,9 @@ function shiftText(ns) {
   const sec = Math.round(Math.abs(ns) / 1e9), p = n => String(n).padStart(2, '0');
   return (ns < 0 ? '−' : '+') + p(Math.floor(sec / 3600)) + ':' + p(Math.floor(sec % 3600 / 60)) + ':' + p(sec % 60);
 }
+// the zone bills are cut in: by name, and as the offset for a browser
+// that does not tell the name
+const billZone = (d = new Date()) => ({tz: String(-d.getTimezoneOffset()), zone: Intl.DateTimeFormat().resolvedOptions().timeZone || ''});
 async function api(path, extra = {}, filters = state.f) {
   if (inSB() && (path === 'ifaces' || path === 'recon')) return {ifaces: []};
   const p = new URLSearchParams(inSB() && SB_DATA.has(path) ? {ds: 'sb', ...sbRange(), ...extra} : extra.range ? extra : state.r === 'custom' ? {from: state.cf, to: state.ct, ...extra} : {range: state.r, ...extra});
@@ -591,9 +637,9 @@ function openRangePop(btn) {
   const now = Date.now(), to = state.r === 'custom' ? state.ct : now, from = state.r === 'custom' ? state.cf : now - (spanMs() || 864e5);
   const dayVal = ms => localInput(ms).slice(0, 10);
   pop.innerHTML = `<label>${t('range.day')}<input type="date" id="rpDay" max="${dayVal(now)}"></label>
-    <label>${t('range.from')}<input type="datetime-local" id="rpFrom" value="${localInput(from)}"></label>
-    <label>${t('range.to')}<input type="datetime-local" id="rpTo" value="${localInput(to)}"></label>
-    <div class="rpmsg" id="rpMsg"></div>
+    <label>${t('range.from')}<input type="datetime-local" id="rangeFrom" value="${localInput(from)}"></label>
+    <label>${t('range.to')}<input type="datetime-local" id="rangeTo" value="${localInput(to)}"></label>
+    <div class="rpmsg" id="rangeMsg"></div>
     <div class="rpbtns"><button class="btn" id="rpCancel">${t('range.cancel')}</button><button class="primary" id="rpApply">${t('range.apply')}</button></div>`;
   pop.hidden = false;
   const r = btn.getBoundingClientRect();
@@ -604,12 +650,12 @@ function openRangePop(btn) {
   $('#rpDay').onchange = e => {
     const [y, m, d] = e.target.value.split('-').map(Number); if (!y) return;
     const a = new Date(y, m - 1, d).getTime(), z = new Date(y, m - 1, d + 1).getTime();
-    $('#rpFrom').value = localInput(a); $('#rpTo').value = localInput(Math.min(z, Date.now()));
+    $('#rangeFrom').value = localInput(a); $('#rangeTo').value = localInput(Math.min(z, Date.now()));
   };
   $('#rpApply').onclick = () => {
-    const f = new Date($('#rpFrom').value).getTime(), tt = new Date($('#rpTo').value).getTime();
-    if (!(f > 0) || !(tt > f)) { $('#rpMsg').textContent = t('range.bad'); return; }
-    if (tt - f > 30 * 864e5) { $('#rpMsg').textContent = t('range.too_long'); return; }
+    const f = new Date($('#rangeFrom').value).getTime(), tt = new Date($('#rangeTo').value).getTime();
+    if (!(f > 0) || !(tt > f)) { $('#rangeMsg').textContent = t('range.bad'); return; }
+    if (tt - f > 30 * 864e5) { $('#rangeMsg').textContent = t('range.too_long'); return; }
     state.r = 'custom'; state.cf = f; state.ct = Math.min(tt, Date.now() + 6e4);
     pop.hidden = true; render(true);
   };
@@ -775,7 +821,7 @@ function tsChart(el, {times, areas = [], lines = [], fmtY = fmtAxisBps, fmtV = f
 function donut(el, parts, field) {
   const tot = parts.reduce((s, p) => s + p.v, 0);
   if (!tot) { el.innerHTML = `<div class="empty">${emptyText()}</div>`; return; }
-  const R = 52, r = 34, C = 56; let a0 = -Math.PI / 2;
+  const R = 52, r = 39, C = 56; let a0 = -Math.PI / 2;
   let s = `<svg viewBox="0 0 112 112" role="img" aria-label="${esc(parts.map(p => p.n + ' ' + nf(p.v / tot * 100) + '%').join(', '))}">`;
   parts.forEach(p => {
     const frac = p.v / tot;
@@ -785,6 +831,8 @@ function donut(el, parts, field) {
     s += `<path d="M${x1} ${y1}A${R} ${R} 0 ${big} 1 ${x2} ${y2}L${x3} ${y3}A${r} ${r} 0 ${big} 0 ${x4} ${y4}Z" fill="${p.c}" stroke="var(--surface)" stroke-width="2"><title>${esc(p.n)}</title></path>`;
     a0 = a1;
   });
+  const lead = parts.reduce((a, b) => a.v >= b.v ? a : b);
+  s += `<text x="56" y="62" text-anchor="middle" fill="var(--ink)" font-size="18" font-weight="650">${nf(lead.v / tot * 100)}%</text>`;
   el.innerHTML = s + '</svg><ul>' + parts.map(p => `<li><i style="background:${p.c}"></i>${p.val != null ? V(field, p.val, p.n) : esc(p.n)}<b>${nf(p.v / tot * 100)}%</b></li>`).join('') + '</ul>';
 }
 
@@ -824,6 +872,7 @@ function openPop(c, rect) {
     <button role="menuitem" data-a="records">${t('pop.records')}<kbd>↵</kbd></button>
     ${DETAIL.has(c.k) ? `<button role="menuitem" data-a="detail">${t('pop.detail')}<kbd>D</kbd></button>` : ''}
     ${NAMEABLE.has(c.k) && paid() ? `<button role="menuitem" data-a="name">${t('pop.name')}<kbd>N</kbd></button>` : ''}
+    ${IP_KEYS.has(c.k) && publicIP(c.v) && licensed() ? `<button role="menuitem" data-a="library">${t('pop.library')}</button>` : ''}
     ${IP_KEYS.has(c.k) && publicIP(c.v) && lookups() ? IP_SITES.map((x, i) => `<button role="menuitem" data-a="lk${i}">${esc(x[0])} ↗</button>`).join('') : ''}
     ${LOOKUP[c.k] ? `<button role="menuitem" data-a="lookup">${t('pop.lookup')}</button>` : ''}`;
   pop.style.display = 'block';
@@ -847,13 +896,7 @@ function nameForm() {
     e.preventDefault();
     const name = inp.value.trim();
     try {
-      const inv = await api('inventory');
-      const re = new RegExp('^\\s*(host|device)\\s+' + ip.replace(/[.:]/g, '\\$&') + '(\\s|$)', 'i');
-      const lines = (inv.text || '').split('\n').filter(l => !re.test(l));
-      while (lines.length && lines[lines.length - 1].trim() === '') lines.pop();
-      if (name) lines.push(`${kind} ${ip} ${name}`);
-      const res = await fetch('/api/inventory', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text: lines.join('\n') + '\n'})});
-      if (!res.ok) { const j = await res.json().catch(() => ({})); toast(failText(res, j)); return; }
+      await window.T66.nameOne(kind, ip, name);
       if (name) names.set(ip, name); else names.delete(ip);
       pop.style.display = 'none';
       toast(t('pop.named'));
@@ -866,6 +909,7 @@ function act(a) {
   if (a === 'name') { nameForm(); return; }
   pop.style.display = 'none';
   if (a === 'detail') { showDetail(ctx.k, ctx.v); return; }
+  if (a === 'library') { state.lq = ctx.v; go('library'); return; }
   if (/^lk\d$/.test(a) && lookups()) { window.open(IP_SITES[+a[2]][1](encodeURIComponent(ctx.v)), '_blank', 'noopener'); return; }
   if (a === 'lookup') { window.open(LOOKUP[ctx.k](ctx.v), '_blank', 'noopener'); return; }
   state.f = state.f.filter(x => !(x.f === ctx.k && x.v === ctx.v));
@@ -1002,8 +1046,8 @@ function onboardGuide(tot) {
     <ol class="ob">
       <li>${esc(t('ob.step1'))}<div class="ob-row">${ips.map(code).join(' ')}</div><div class="ob-row">${esc(t('ob.ports'))} ${ports}</div></li>
       <li>${esc(t('ob.try'))}${cfg.map((c, i) => `<div class="ob-row"><span class="muted">${esc(lab[i])}</span> ${code(c)}</div>`).join('')}
-        <div class="ob-row"><a href="#v=help" data-obgo="help">${esc(t('nav.help'))}: Cisco, Huawei, H3C, Juniper …</a></div></li>
-      <li>${esc(t('ob.step2'))} <a href="#v=sources" data-obgo="sources">${esc(t('nav.sources'))}</a></li>
+        <div class="ob-row"><a class="lnk" href="#v=help" data-obgo="help">${esc(t('nav.help'))}: Cisco, Huawei, H3C, Juniper …</a></div></li>
+      <li>${esc(t('ob.step2'))} <a class="lnk" href="#v=sources" data-obgo="sources">${esc(t('nav.sources'))}</a></li>
     </ol></div>`;
 }
 document.addEventListener('click', e => {
@@ -1129,7 +1173,7 @@ views.overview = async (el) => {
   // interface, the address is all there is to go by.
   const od = ['inbound', 'outbound'].includes(state.od) ? state.od : '';
   const cmp = paid() && ['week', 'avg4'].includes(state.cmp) ? state.cmp : '';
-  const [d, ifs, fd] = await Promise.all([api('overview', cmp ? {base: cmp} : {}), inSB() ? null : loadIfaces(), api('findings', {limit: 3}).catch(() => null)]);
+  const [d, ifs, fd] = await Promise.all([api('overview', cmp ? {base: cmp} : {}), inSB() ? null : loadIfaces(), paid() ? api('findings', {limit: 3}).catch(() => null) : null]);
   // the interface chart: the interface picked at the top, else the default, else the busiest
   const ifl = ifs?.ifaces || [], ikey = f => f.exporter + '/' + f.ifindex;
   const ifk = state.ifv && state.ifv !== 'all' ? state.ifv : (ifs?.default || ((ifl.find(f => !f.peer) || ifl[0]) ? ikey(ifl.find(f => !f.peer) || ifl[0]) : ''));
@@ -1142,7 +1186,7 @@ views.overview = async (el) => {
   // ten times the baseline reads ">10×", and a baseline under 1 kB is no
   // baseline at all (as in the terminal UI)
   const change = basis && base.wire >= 1000 ? (tot.wire - base.wire) / base.wire : null;
-  const changeTxt = change == null ? '' : change > 9 ? '>10×' : fmtPct(change, 0);
+  const changeTxt = change == null ? '' : change > 9 ? signed('>10×') : fmtPct(change, 0);
   // accuracy: worst interface deviation relative to its statistical error
   let acc = {n: '—', d: t('kpi.no_counters'), kind: null};
   const withCtr = (ifs?.ifaces || []).filter(f => f.has_counters);
@@ -1157,27 +1201,31 @@ views.overview = async (el) => {
   const series = (od ? dirSeries : d.series) || {times: [], names: [], values: []};
   const areas = series.names.map((n, i) => ({name: appLabel(n), color: color(i, n), data: series.values[i]}));
   const lines = !od && d.baseline && basis ? [{name: baseText(d, 'line'), color: 'var(--base)', dash: true, keep: true, data: d.baseline}] : [];
-  const dirParts = (d.dir || []).map((p, i) => ({n: t('dir.' + p.key), v: p.wire, c: color(i), val: DIRS[p.key]}));
+  const directions = {inbound: 'var(--c1)', outbound: 'var(--c2)', internal: 'var(--c3)', transit: 'var(--c4)'};
+  const dirParts = (d.dir || []).map((p, i) => ({n: t('dir.' + p.key), v: p.wire, c: directions[DIRS[p.key]] || color(i), val: DIRS[p.key]}));
   const protoParts = (d.proto || []).map((p, i) => ({n: p.key === '__other__' ? t('other') : proto(+p.key), v: p.wire, c: color(i, p.key), val: p.key === '__other__' ? null : p.key}));
   const cl = d.top_clients || [], cmax = Math.max(1, ...cl.map(r => r.wire));
   const sv = d.top_services || [], smax = Math.max(1, ...sv.map(r => r.wire));
   el.innerHTML = `<div class="grid">
     ${onboardGuide(tot)}
-    <div class="panel c12"><div class="kpis">
+    <div class="c12 kpis overviewMetrics">
       ${inSB() ? `<div class="kpi"><div class="lab">${t('sb.avg')}</div><div class="n">${fmtBps(tot.wire * 8 / (spanMs() / 1000))}</div><div class="d muted">&nbsp;</div></div>`
         : `<div class="kpi"><div class="lab">${t('kpi.now')}</div><div class="n">${fmtBps(d.now_bps)}</div><div class="d ${change > 0.1 ? 'up' : 'muted'}">${change == null ? '&nbsp;' : esc(baseText(d, 'kpi').split('{p}').join(changeTxt))}</div></div>`}
       <div class="kpi"><div class="lab">${t('kpi.total', {r: rangeLabel()})}</div><div class="n">${fmtBytes(tot.wire)}</div><div class="d muted">${esc(peakTxt)}</div></div>
       <div class="kpi"><div class="lab">${t('kpi.hosts')}</div><div class="n">${nf(tot.hosts)}</div><div class="d muted">&nbsp;</div></div>
       <div class="kpi"><div class="lab">${t('kpi.peers')}</div><div class="n">${tot.peers_at_least ? '≥ ' : ''}${nf(tot.peers)}</div><div class="d muted">${esc(t('kpi.countries', {n: nf(tot.countries)}))}</div></div>
       <div class="kpi"><div class="lab">${t('kpi.accuracy')}</div><div class="n">${acc.n}</div><div class="d">${acc.kind ? status(acc.kind, acc.d) : `<span class="muted">${esc(acc.d)}</span>`}</div></div>
-    </div></div>
-    <div class="panel c12"><div class="ph"><h2>${t({'': 'ov.bw_all', inbound: 'ov.bw_in', outbound: 'ov.bw_out'}[od])}</h2><span class="sub">${od && viaIf ? esc(ifSel ? ifName(ifSel) : ifk) : lines.length ? esc(baseText(d, 'sub')) : ''}</span>
+    </div>
+    <div class="overviewCharts c12">
+    <div class="panel bandwidth"><div class="ph"><h2>${t({'': 'ov.bw_all', inbound: 'ov.bw_in', outbound: 'ov.bw_out'}[od])}</h2><span class="sub">${od && viaIf ? esc(ifSel ? ifName(ifSel) : ifk) : lines.length ? esc(baseText(d, 'sub')) : ''}</span>
       ${!od && spanMs() <= 7 * 864e5 + 36e5 ? `<div class="seg" role="group" style="margin-inline-start:auto" aria-label="${esc(t('ov.cmp'))}">${[['', 'ov.cmp_auto'], ['week', 'ov.cmp_week'], ['avg4', 'ov.cmp_avg4']].map(([k, l]) => `<button data-cmp="${k}" aria-pressed="${cmp === k}" ${k && !paid() ? `disabled title="${esc(t('pay.note'))}"` : ''}>${t(l)}</button>`).join('')}</div>` : ''}
       <div class="seg" role="group" style="${!od && spanMs() <= 7 * 864e5 + 36e5 ? '' : 'margin-inline-start:auto'}">${[['', 'ov.dir_total'], ['inbound', 'if.in'], ['outbound', 'if.out']].map(([k, l]) => `<button data-od="${k}" aria-pressed="${od === k}">${t(l)}</button>`).join('')}</div></div>
-      <div class="chart" id="chStack" style="height:250px" aria-label="${esc(t('ov.bw_title'))}"></div>
+      <div class="chart" id="chStack" aria-label="${esc(t('ov.bw_title'))}"></div>
       <div class="legend">${areas.map((a, i) => `<span><i style="background:${a.color}"></i>${series.names[i] === '__other__' ? esc(a.name) : V('app', series.names[i], a.name)}</span>`).join('')}${lines.length ? `<span><i class="dash"></i>${esc(lines[0].name)}</span>` : ''}</div></div>
+    <div class="distribution">
     ${panel('c6', t('ov.dir'), '', '<div class="donut" id="dDir"></div>')}
     ${panel('c6', t('ov.proto'), '', '<div class="donut" id="dProto"></div>')}
+    </div></div>
     ${panel('c6', t('ov.top_clients'), t('ov.top_clients_sub'), `<table><tr><th><span class="vh">#</span></th><th>${t('col.client')}</th><th class="num">${t('col.traffic')}</th><th style="width:34%">${t('col.share')}</th></tr>
       ${cl.map((r, i) => `<tr><td class="rank">${i + 1}</td><td>${ipCell(r.key)}</td><td class="num">${fmtBytes(r.wire)}</td><td>${bar(r.wire, cmax)}</td></tr>`).join('') || `<tr><td colspan="4" class="empty">${emptyText()}</td></tr>`}</table>`)}
     ${panel('c6', t('ov.top_services'), t('ov.top_services_sub'), `<table><tr><th><span class="vh">#</span></th><th>${t('col.server')}</th><th>${t('col.service')}</th><th class="num">${t('col.traffic')}</th><th style="width:24%">${t('col.share')}</th></tr>
@@ -1218,7 +1266,13 @@ function fmtSpan(f) {
   const dur = min < 60 ? t('fd.min', {n: nf(min)}) : t('fd.hm', {h: nf(Math.floor(min / 60)), m: nf(min % 60)});
   return `${tf.format(new Date(a))}–${tt.format(new Date(b))} · ${dur}`;
 }
-const portV = p => p && p !== 'icmp' ? V('port', p, p) : esc(p === 'icmp' ? 'ICMP' : p || '');
+const fmtMins = v => { const m = Math.max(1, Math.round(v || 0)); return m < 60 ? t('fd.min', {n: nf(m)}) : t('fd.hm', {h: nf(Math.floor(m / 60)), m: nf(m % 60)}); };
+// a device by its name in the inventory; its address opens nothing useful
+// when no traffic of its own is recorded, so it is text, not a button
+const devCell = f => f.ev?.device ? `<b>${esc(f.ev.device)}</b> <span class="ip">${esc(f.src)}</span>` : `<b>${esc(f.src)}</b>`;
+const portV = p => p && /\d/.test(p) ? V('port', p, p) : esc((p || '').toUpperCase());
+// a threat list by its name; the built-in library has names of its own
+const listName = n => n === 'builtin:attack' ? t('lib.l_attack') : n === 'builtin:hijacked' ? t('lib.l_hijacked') : n;
 function findingText(f) {
   const e = f.ev || {}, src = ipCell(f.src), dst = ipCell(f.dst), port = portV(f.port);
   switch (f.kind) {
@@ -1227,8 +1281,12 @@ function findingText(f) {
     case 'brute': return tHtml('fd.k.brute', {src, dst, port});
     case 'lateral': return tHtml('fd.k.lateral', {src, port, n: nf(e.hosts)});
     case 'exfil': return tHtml('fd.k.exfil', {src, dst, bytes: esc(fmtBytes(e.up))});
-    case 'flood': return tHtml('fd.k.flood', {dst, port, pps: esc(nf(e.pps))});
-    case 'threat': return tHtml(e.dir === 2 ? 'fd.k.threat_in' : 'fd.k.threat_out', {src, dst, list: esc(f.port)});
+    case 'flood': return e.udp ? tHtml('fd.k.flood_udp', {dst, port, rate: esc(fmtBps(e.bps))}) : tHtml('fd.k.flood', {dst, port, pps: esc(nf(e.pps))});
+    case 'reflect': return tHtml('fd.k.reflect', {dst, port, service: esc(e.service || ''), rate: esc(fmtBps(e.bps))});
+    case 'reflector': return tHtml('fd.k.reflector', {src, port, service: esc(e.service || ''), rate: esc(fmtBps(e.bps)), x: esc(nf(Math.round(e.gain)))});
+    case 'carpet': return tHtml('fd.k.carpet', {net: esc(f.dst), pps: esc(nf(e.pps)), n: esc(nf(e.hosts))});
+    case 'threat': if (!f.dst) return tHtml('fd.k.threat_lib', {src, n: nf(e.n), list: esc(listName(f.port))});
+      return tHtml(e.dir === 2 ? 'fd.k.threat_in' : 'fd.k.threat_out', {src, dst, list: esc(f.port)});
     case 'geo': return tHtml(e.dir === 2 ? 'fd.k.geo_in' : 'fd.k.geo_out', {src, dst, cc: esc(country(f.port))});
     case 'fastscan': return tHtml('fd.k.fastscan', {src, n: nf(e.targets), p: nf(e.ports)});
     case 'beacon': return tHtml('fd.k.beacon', {src, dst, s: nf(Math.round(e.period_s || 0)), n: nf(e.checkins)});
@@ -1240,13 +1298,20 @@ function findingText(f) {
         low: esc(fmtBps(Math.max(0, (e.limit || 0) - (e.short || 0)))), pct: esc(nf(Math.round(f.port === 'surge' ? e.rise : e.fall)))});
     }
     case 'volume_ok': return tHtml('fd.k.volume_ok', {who: e.product ? esc(e.product) : ipCell(f.src)});
+    case 'silent': return tHtml('fd.k.silent', {dev: devCell(f), d: esc(fmtMins((Date.parse(f.last) - Date.parse(f.first)) / 6e4))});
+    case 'silent_ok': return tHtml('fd.k.silent_ok', {dev: devCell(f), d: esc(fmtMins(e.mins))});
+    case 'full': case 'full_ok': {
+      const lnk = `<b>${esc(e.iface || '#' + e.ifindex)}</b> ${esc(t('fd.e.vol_' + e.dir))}`;
+      return f.kind === 'full' ? tHtml('fd.k.full', {if: lnk, dev: devCell(f), rate: esc(fmtBps(e.bps)), pct: esc(nf(Math.round(e.pct))), speed: esc(fmtBps(e.speed))})
+        : tHtml('fd.k.full_ok', {if: lnk, dev: devCell(f), pct: esc(nf(e.limit)), d: esc(fmtMins(e.mins))});
+    }
     case 'llm': return tHtml('fd.k.llm', {src, org: esc(e.org || ''), bytes: esc(fmtBytes(e.bytes))});
   }
   return esc(f.kind);
 }
 // The numbers behind a finding, and how the data was sampled.
 function findingEvidence(f) {
-  const e = f.ev || {}, parts = [];
+  const e = f.ev || {}, parts = [], src = ipCell(f.src);
   const list = xs => (xs || []).slice(0, 4).map(x => f.kind === 'portscan' ? esc(x) : ipCell(x)).join(', ') + ((xs || []).length > 4 ? ' …' : '');
   switch (f.kind) {
     case 'scan': case 'portscan':
@@ -1256,14 +1321,18 @@ function findingEvidence(f) {
     case 'brute': parts.push(esc(t('fd.e.conns', {n: nf(e.conns)})), esc(t('fd.e.pkts', {n: nf(e.pkts)})), esc(t('fd.e.avg', {n: nf(e.avg)}))); break;
     case 'lateral': parts.push(tHtml('fd.e.targets', {list: list(e.targets)}), esc(t('fd.e.bytes', {n: fmtBytes(e.bytes)}))); break;
     case 'exfil': parts.push(esc(t('fd.e.down', {n: fmtBytes(e.down)}))); if (e.cc || e.org) parts.push(esc([e.cc ? country(e.cc) : '', e.org].filter(Boolean).join(', '))); break;
-    case 'flood': parts.push(esc(t('fd.e.sources', {n: nf(e.sources)})), esc(t('fd.e.avg', {n: nf(e.avg)})), esc(t('fd.e.usual', {n: nf(e.usual)}))); break;
-    case 'threat': parts.push(esc(t('fd.e.up', {n: fmtBytes(e.up)})), esc(t('fd.e.down', {n: fmtBytes(e.down)}))); break;
+    case 'flood': parts.push(f.src ? '← ' + src : esc(t('fd.e.sources', {n: nf(e.sources)})), esc(t('fd.e.avg', {n: nf(e.avg)})), esc(t('fd.e.usual', {n: nf(e.usual)}))); break;
+    case 'reflect': parts.push(esc(t('fd.e.sources', {n: nf(e.sources)})), esc(t('fd.e.avg', {n: nf(e.avg)}))); break;
+    case 'reflector': parts.push(esc(t('fd.e.targets_n', {n: nf(e.targets)}))); break;
+    case 'carpet': parts.push(esc(t('fd.e.usual', {n: nf(e.usual)}))); break;
+    case 'threat': if (!f.dst) parts.push(tHtml('fd.e.targets', {list: list(e.targets)}));
+      parts.push(esc(t('fd.e.up', {n: fmtBytes(e.up)})), esc(t('fd.e.down', {n: fmtBytes(e.down)}))); break;
     case 'geo': parts.push(esc(t('fd.e.up', {n: fmtBytes(e.up)})), esc(t('fd.e.down', {n: fmtBytes(e.down)}))); if (e.org) parts.push(esc(e.org)); break;
     case 'fastscan':
       parts.push(esc(t('fd.e.pkts', {n: nf(e.pkts)})), esc(t('fd.e.avg', {n: nf(e.avg)})));
       if ((e.examples || []).length) parts.push(tHtml('fd.e.examples', {list: list(e.examples)}));
       break;
-    case 'beacon': parts.push(esc(t('fd.e.jitter', {n: nf((e.jitter || 0) * 100, 1)})), esc(t('fd.e.bytes', {n: fmtBytes(e.bytes)}))); if (e.org) parts.push(esc(e.org)); break;
+    case 'beacon': if (e.period_s >= 60) parts.push(esc(t('fd.e.jitter', {n: nf((e.jitter || 0) * 100, 1)}))); parts.push(esc(t('fd.e.bytes', {n: fmtBytes(e.bytes)}))); if (e.org) parts.push(esc(e.org)); break;
     case 'chain':
       parts.push(tHtml('fd.e.reached_by', {list: list(e.from)}), tHtml('fd.e.targets', {list: list(e.to)}));
       parts.push(esc(t('fd.e.hops', {a: e.in_port, b: e.out_port})));
@@ -1280,6 +1349,9 @@ function findingEvidence(f) {
       if ((e.ports || []).length) parts.push(tHtml(up ? 'fd.e.vol_ports_up' : 'fd.e.vol_ports_down', {list: e.ports.map(x => `${portV(x.key)} ${mv(x)}`).join(', ')}));
       return parts.join(' · ');
     }
+    case 'silent': return e.all ? esc(t('fd.e.sil_all')) : '';
+    case 'silent_ok': case 'full': return '';
+    case 'full_ok': return e.peak ? esc(t('fd.e.full_peak', {n: nf(Math.round(e.peak))})) : '';
     case 'volume_ok': {
       const fmt = new Intl.DateTimeFormat(LANG, {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}), m = Math.max(1, Math.round(e.mins || 0));
       parts.push(esc(t('fd.e.vol_since', {t: fmt.format(new Date(e.since))})));
@@ -1293,16 +1365,48 @@ function findingEvidence(f) {
   parts.push(esc(e.sampling > 1 ? t('fd.e.sampling', {n: nf(e.sampling)}) : t('fd.e.unsampled')));
   return parts.join(' · ');
 }
+// about the network's own state, not about a host
+const NET_KINDS = new Set(['silent', 'silent_ok', 'full', 'full_ok']);
 function findingRows(list, actions, here) {
   return list.map(f => {
-    const open = f.status === 'open', who = (f.kind === 'volume' || f.kind === 'volume_ok') ? (f.ev?.product ? '' : f.src) : f.src || f.dst;
+    // an address marked wrongly is trusted, which ends its marks as well;
+    // "not a problem" would silence the host, whatever it reaches next
+    const wrong = f.kind !== 'threat' ? [] : f.dst ? [f.ev?.dir === 2 ? f.src : f.dst] : (f.ev?.targets || []);
+    const no = wrong.length && adm() && !inSB() ? window.T66.trust.button(wrong, 'btn') : wrong.length && !f.dst ? ''
+      : `<button class="btn" data-fd-set="false" data-id="${f.id}" title="${esc(t('fd.false_tip'))}">${t('fd.false')}</button>`;
+    const open = f.status === 'open', who = NET_KINDS.has(f.kind) ? '' : (f.kind === 'volume' || f.kind === 'volume_ok') ? (f.ev?.product ? '' : f.src) : f.src || f.dst;
     const acts = !actions ? '' : `<td class="acts">${who && who !== here ? `<button class="btn" data-fd-view="${esc(who)}">${t('fd.view')}</button>` : ''}${open
-      ? `<button class="btn" data-fd-set="done" data-id="${f.id}">${t('fd.done')}</button><button class="btn" data-fd-set="false" data-id="${f.id}" title="${esc(t('fd.false_tip'))}">${t('fd.false')}</button>`
+      ? `<button class="btn" data-fd-set="done" data-id="${f.id}">${t('fd.done')}</button>${no}`
       : `<button class="btn" data-fd-set="open" data-id="${f.id}">${t('fd.reopen')}</button>`}</td>`;
     return `<tr class="${open ? '' : 'closed'}"><td><span class="sev s${f.sev}">${t('sev.' + SEV[f.sev])}</span></td>
-      <td><div class="kind">${t('fd.kind.' + f.kind)}${open ? '' : `<span class="stl">${t('fd.st_' + f.status)}</span>`}</div><div class="what">${findingText(f)}</div><div class="ev">${findingEvidence(f)}</div></td>
+      <td><div class="kind">${t('fd.kind.' + f.kind)}${open ? '' : `<span class="stl">${t('fd.st_' + f.status)}</span>`}</div><div class="what">${findingText(f)}</div>${(x => x && `<div class="ev">${x}</div>`)(findingEvidence(f))}</td>
       <td class="when">${esc(fmtSpan(f))}</td>${acts}</tr>`;
   }).join('');
+}
+// One host with several different signs is one story: scan, guessed
+// password, hop, upload. Such hosts are listed first, each with its signs in
+// the order they appeared. Traffic limits are not signs of an attack.
+function findingStories(list) {
+  const hosts = new Map();
+  for (const f of list) {
+    const h = f.src || f.dst;
+    if (!h || f.status === 'false' || f.kind.startsWith('volume') || NET_KINDS.has(f.kind)) continue;
+    if (!hosts.has(h)) hosts.set(h, []);
+    hosts.get(h).push(f);
+  }
+  return [...hosts].map(([host, fs]) => {
+    fs.sort((a, b) => Date.parse(a.first) - Date.parse(b.first));
+    return {host, kinds: [...new Set(fs.map(f => f.kind))], sev: Math.max(...fs.map(f => f.sev)),
+      first: fs[0].first, last: fs.reduce((m, f) => Date.parse(f.last) > Date.parse(m) ? f.last : m, fs[0].last)};
+  }).filter(c => c.kinds.length > 1).sort((a, b) => b.sev - a.sev || b.kinds.length - a.kinds.length || Date.parse(b.last) - Date.parse(a.last)).slice(0, 10);
+}
+function storyPanel(list) {
+  const stories = findingStories(list);
+  if (!stories.length) return '';
+  return `<div class="panel c12"><div class="ph"><h2>${t('fd.stories')}</h2><span class="sub">${esc(t('fd.stories_sub'))}</span></div><table class="fd">${stories.map(c => `<tr>
+    <td><span class="sev s${c.sev}">${t('sev.' + SEV[c.sev])}</span></td>
+    <td><div class="what">${ipCell(c.host)}</div><div class="ev">${c.kinds.map(k => esc(t('fd.kind.' + k))).join(' → ')}</div></td>
+    <td class="when">${esc(fmtSpan(c))}</td><td class="acts"><button class="btn" data-fd-view="${esc(c.host)}">${t('fd.view')}</button></td></tr>`).join('')}</table></div>`;
 }
 function findingCounts(d) {
   const o = d.open || {};
@@ -1325,17 +1429,26 @@ function bindFindings(el) {
     loadStatus(); render();
   });
 }
+// Threat intelligence and the malicious address library are two tabs of one
+// page: what traffic had to do with listed addresses, and the addresses
+// themselves. Of capture files there is only the first.
+const THREAT_TABS = [['threats', 'thr.table'], ['library', 'nav.library']];
+const THREAT_VIEWS = new Set(THREAT_TABS.map(x => x[0]));
+const threatTabs = cur => inSB() || offlineMode ? '' : `<div class="seg settabs" role="tablist">${THREAT_TABS.map(([v, k]) =>
+  `<button role="tab" data-settab="${v}" aria-selected="${cur === v}">${esc(t(k))}</button>`).join('')}</div>`;
+views.library = el => window.T66.libraryPage(el, threatTabs('library'));
 views.findings = async (el) => {
   if (!paid()) return paidPage(el, 'findings');
   const all = state.fd === 'all';
   const d = await api('findings', {status: all ? 'all' : 'open'});
   const fs = d.findings || [], det = d.detector || {};
   const learning = det.learning_until && !det.learning_until.startsWith('0001') ? Date.parse(det.learning_until) : 0;
-  el.innerHTML = `<div class="grid"><div class="panel c12">
+  el.innerHTML = `<div class="grid">${storyPanel(fs)}<div class="panel c12">
     <div class="ph"><div class="fdhead">${findingCounts(d)}</div>
       <div class="tools" style="margin-inline-start:auto;display:flex;gap:12px;align-items:center">${det.last_run && !det.last_run.startsWith('0001') ? `<span class="muted" style="font-size:var(--fs-4)">${esc(t('fd.last_run', {t: ago(Date.parse(det.last_run))}))}</span>` : ''}
       <div class="seg" role="group"><button data-fd="open" aria-pressed="${!all}">${t('fd.open')}</button><button data-fd="all" aria-pressed="${all}">${t('fd.all')}</button></div></div></div>
     ${learning > Date.now() ? `<div class="verdict warn" style="margin:0 0 10px">${esc(t('fd.learning', {t: new Intl.DateTimeFormat(LANG, {dateStyle: 'medium', timeStyle: 'short'}).format(new Date(learning))}))}</div>` : ''}
+    ${d.total > fs.length ? `<p class="blcut" role="status">${esc(t('fd.list_more', {n: nf(fs.length), total: nf(d.total)}))}</p>` : ''}
     ${fs.length ? `<table class="fd">${findingRows(fs, true)}</table>` : `<div class="empty">${all ? t('fd.none') : status('ok', t('fd.none_open'))}</div>`}
     <p class="fdnote">${esc(t('fd.note'))}</p></div></div>`;
   el.querySelectorAll('[data-fd]').forEach(b => b.onclick = () => { state.fd = b.dataset.fd; render(); });
@@ -1582,6 +1695,8 @@ function drawRings(el, d, inDim, outDim) {
     // room for the outer labels on both sides
     const SW = Math.min(W, 600), R = Math.max(80, Math.min(170, SW / 2 - 120)), SH = 2 * R + 60, c = SW / 2, cy = SH / 2, r0 = outDim ? R * .34 : R * .5, r1 = outDim ? R * .70 : R;
     const size = SW;
+    // letters of an outer label that fit beside the ring, and of the total inside it
+    const side16 = Math.min(16, Math.floor((SW / 2 - R - 24) / 6.4)), totSize = Math.min(18, Math.floor(r0 * 2 / ([...fmtBytes(d.total)].length * .62)));
     const pt = (r, a) => [c + r * Math.sin(a), cy - r * Math.cos(a)];
     const arc = (ri, ro, a0, a1) => {
       a1 = Math.min(a1, a0 + Math.PI * 2 - 1e-4);
@@ -1622,11 +1737,11 @@ function drawRings(el, d, inDim, outDim) {
         if (Math.abs(y1 - lastY[side]) >= 13) {
           lastY[side] = y1;
           const x2 = x1 + (right ? 6 : -6);
-          labels += `<path d="M${x0} ${y0}L${x1} ${y1}L${x2} ${y1}" class="rgline"/><text x="${x2 + (right ? 3 : -3)}" y="${y1}" text-anchor="${right ? 'start' : 'end'}" dominant-baseline="middle" class="rgout">${esc(short(seriesLabel(outDim, g.k), 16))}</text>`;
+          labels += `<path d="M${x0} ${y0}L${x1} ${y1}L${x2} ${y1}" class="rgline"/><text x="${x2 + (right ? 3 : -3)}" y="${y1}" text-anchor="${right ? 'start' : 'end'}" dominant-baseline="middle" class="rgout">${esc(short(seriesLabel(outDim, g.k), side16))}</text>`;
         }
       }
     });
-    s += labels + `<text x="${c}" y="${cy - 4}" text-anchor="middle" class="rgtot">${fmtBytes(tot)}</text><text x="${c}" y="${cy + 14}" text-anchor="middle" class="rgsub">${esc(t('col.traffic'))}</text></svg>`;
+    s += labels + `<text x="${c}" y="${cy - 4}" text-anchor="middle" class="rgtot" style="font-size:${totSize}px">${fmtBytes(tot)}</text><text x="${c}" y="${cy + 14}" text-anchor="middle" class="rgsub">${esc(t('col.traffic'))}</text></svg>`;
     const legend = d.inner.map(r => `<div class="rgleg"><i style="background:${col[r.k]}"></i>${r.k === '__other__' ? `<span>${t('other')}</span>` : V(RING_FIELD[inDim], ringVal(inDim, r.k), seriesLabel(inDim, r.k))}<b>${fmtBytes(r.v)}</b><span class="muted">${nf(100 * r.v / tot, 1)}%</span></div>`).join('');
     el.innerHTML = `<div class="rgwrap">${s}<div class="rglegs">${legend}</div></div>`;
     el.querySelectorAll('path[data-n]').forEach(p => {
@@ -1662,6 +1777,14 @@ views.topn = el => {
   if (!DIMS.includes(state.dim)) state.dim = 'conv';
   return state.tm === 'talkers' ? talkers(el) : topTable(el, state.dim);
 };
+// topnSource says what a ranking was made from where that is not plain: the
+// flow records are past their retention, or the hours it covers are whole.
+function topnSource(d) {
+  if (d.expired || d.source === 'rollup_day') return t(d.source === 'rollup_day' ? 'topn.src_rollup_day' : 'topn.src_rollup');
+  if (!d.rolled_from || !(d.rows || []).length) return '';
+  const f = new Intl.DateTimeFormat(LANG, {month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'});
+  return f.format(new Date(d.rolled_from)) + ' – ' + f.format(new Date(d.rolled_to));
+}
 async function talkers(el) {
   const [cl, srv, ov] = await Promise.all([api('topn', {dim: 'client', limit: 33}), api('topn', {dim: 'server', limit: 33}), api('overview')]);
   const tot = ov.totals || {};
@@ -1670,10 +1793,10 @@ async function talkers(el) {
   const table = (rows, head, f) => `<table class="talk"><tr><th><span class="vh">#</span></th><th>${t(head)}</th><th class="num">${t('col.traffic')}</th><th class="num">${t('col.pkts')}</th><th class="num">${t('col.flows')}</th></tr>
     ${(rows || []).map((r, i) => `<tr${shade ? ` class="shade" style="--sh:${(100 * r.wire / tot.wire).toFixed(2)}%"` : ''}><td class="rank">${i + 1}</td><td>${ipCell(r.key, f)}</td><td class="num">${fmtBytes(r.wire)}</td><td class="num">${nf(r.pkts)}</td><td class="num">${nf(r.flows)}</td></tr>`).join('') || `<tr><td colspan="5" class="empty">${emptyText()}</td></tr>`}
     <tr class="sum"><td></td><td>${t('topn.all')}</td><td class="num">${fmtBytes(tot.wire)}</td><td class="num">${nf(tot.pkts)}</td><td class="num">${nf(tot.flows)}</td></tr></table>`;
-  const srcNote = [cl.source, srv.source].find(x => x && x !== 'detail');
+  const srcNote = [topnSource(cl), topnSource(srv)].find(Boolean);
   el.innerHTML = `<div class="grid">
     <div class="c12"><div style="display:inline-block">${modeSeg()}</div></div>
-    ${srcNote ? `<div class="c12"><span class="sub">${esc(t(srcNote === 'rollup_day' ? 'topn.src_rollup_day' : 'topn.src_rollup'))}</span></div>` : ''}
+    ${srcNote ? `<div class="c12"><span class="sub">${esc(srcNote)}</span></div>` : ''}
     ${panel('c6', t('ov.top_clients'), esc(t('topn.top_n', {n: 33})), table(cl.rows, 'col.client', 'client'))}
     ${panel('c6', t('topn.top_servers'), esc(t('topn.top_n', {n: 33})), table(srv.rows, 'col.server', 'server'))}
   </div>`;
@@ -1717,7 +1840,7 @@ async function topTable(el, dim) {
   const slow = dim === 'conv' && spanMs() > 216e5 ? ` · ${esc(t('conv.slow'))}` : '';
   // a range the flow records no longer cover is answered from the
   // summaries; the page says so, and which summaries
-  const srcNote = d.source === 'rollup' ? ` · ${esc(t('topn.src_rollup'))}` : d.source === 'rollup_day' ? ` · ${esc(t('topn.src_rollup_day'))}` : '';
+  const srcNote = topnSource(d) ? ` · ${esc(topnSource(d))}` : '';
   el.innerHTML = `<div class="panel">
     <div class="ph"><h2>${t('topn.title')}</h2><span class="sub">${esc(t('topn.hint'))}${slow}${srcNote}</span>
       <div class="tools" style="display:flex;gap:12px;align-items:center">${modeSeg()}<label>${t('topn.group')} <select class="dimsel" id="dimSel">${DIMS.map(k => `<option value="${k}" ${k === dim ? 'selected' : ''}>${t('dim.' + k)}</option>`).join('')}</select></label></div></div>
@@ -1991,7 +2114,7 @@ views.cleanup = async (el) => {
       <div class="kpi"><div class="lab">${t('cl.oldest')}</div><div class="n" style="font-size:var(--fs-11)">${d.oldest && !d.oldest.startsWith('0001') ? esc(new Intl.DateTimeFormat(LANG, {dateStyle: 'medium', timeStyle: 'short'}).format(new Date(d.oldest))) : '—'}</div></div></div>
     <table><tr><th><span class="vh">#</span></th><th class="num">${t('cl.col_rows')}</th><th class="num">${t('cl.col_size')}</th><th><span class="vh">#</span></th></tr>${opts.map(row).join('')}</table>
     <div id="clMsg" style="margin-top:10px;font-size:var(--fs-5)"></div>`)}
-    ${panel('c12', t('cl.dev_title'), t('cl.dev_sub'), (d.exporters || []).length ? `<div class="tablewrap"><table><tr><th>${esc(t('field.exporter'))}</th><th class="num">${esc(t('cl.col_rows'))}</th><th class="num">${esc(t('col.traffic'))}</th><th><span class="vh">${esc(t('cl.dev_run'))}</span></th></tr>${d.exporters.map(x => `<tr><td>${esc(x.exporter)}</td><td class="num">${nf(x.rows)}</td><td class="num">${fmtBytes(x.wire)}</td><td style="text-align:end"><button class="btn danger" data-cl-dev="${esc(x.exporter)}">${esc(t('cl.dev_run'))}</button></td></tr>`).join('')}</table></div>` : `<div class="empty">${esc(t('cl.dev_none'))}</div>`)}
+    ${panel('c12', t('cl.dev_title'), t('cl.dev_sub'), (d.exporters || []).length ? `<div class="tablewrap"><table><tr><th>${esc(t('field.exporter'))}</th><th class="num">${esc(t('cl.col_rows'))}</th><th class="num">${esc(t('col.traffic'))}</th><th><span class="vh">${esc(t('cl.dev_run'))}</span></th></tr>${d.exporters.map(x => `<tr><td>${ipCell(x.exporter, 'exporter')}</td><td class="num">${nf(x.rows)}</td><td class="num">${fmtBytes(x.wire)}</td><td style="text-align:end"><button class="btn danger" data-cl-dev="${esc(x.exporter)}">${esc(t('cl.dev_run'))}</button></td></tr>`).join('')}</table></div>` : `<div class="empty">${esc(t('cl.dev_none'))}</div>`)}
     <div id="clDevMsg" style="margin-top:10px;font-size:var(--fs-5)"></div>
     ${panel('c12', t('cl.bill_title'), '', `<p class="muted" style="margin:0 0 12px;font-size:var(--fs-5)">${esc(t('cl.bill_sub'))}</p>
       <table><tr><td class="nw"><b>${esc(t('cl.bill_old', {n: 13}))}</b></td><td style="text-align:end"><button class="btn" data-cl-bill="396">${esc(t('cl.run'))}</button></td></tr>
@@ -2011,7 +2134,7 @@ views.cleanup = async (el) => {
   });
   el.querySelectorAll('[data-cl-dev]').forEach(btn => btn.onclick = async () => {
     const x = btn.dataset.clDev;
-    if (!confirm(t('cl.dev_confirm', {x}))) return;
+    if (!confirm(t('cl.dev_confirm', {x: names.has(x) ? `${names.get(x)} (${x})` : x}))) return;
     btn.disabled = true;
     const res = await fetch('/api/cleanup/exporter', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({exporter: x, confirm: true})});
     const j = await res.json().catch(() => ({}));
@@ -2039,7 +2162,7 @@ let clDone = '';
 // server-side too (adminAPI, in internal/api/server.go) — this only keeps
 // the page from offering a button that would answer 403. Tables and
 // everything else worth reading stay visible to everyone.
-const adm = () => !!(me && me.admin);
+const adm = () => !!(me && me.admin), isRO = () => !!(me && me.readonly);
 const admOnly = html => adm() ? html : '';
 
 // ------------------------------------------------------------ links for other platforms
@@ -2149,8 +2272,8 @@ let billTrail = []; // drill path [{kind, name}], for the breadcrumb
 let billGran = 'day';
 const billRanges = ro => ro ? ['today', '7d', '14d', 'custom'] : ['month', 'lastmonth', '7d', '30d', 'custom'];
 const fmtStep = sec => !sec ? '' : sec < 3600 ? t('bill.min', {n: sec / 60}) : sec < 86400 ? t('bill.hour', {n: sec / 3600}) : t('bill.day', {n: sec / 86400});
-const fmtDelta = d => d == null ? '—' : (d > 0 ? '+' : '') + nf(d, 1) + '%';
-const fmtMoney = (v, cur, dec) => v == null ? '—' : (cur || '¥') + nf(v, dec || 0);
+const fmtDelta = d => d == null ? '—' : signed((d > 0 ? '+' : '') + nf(d, 1) + '%');
+const fmtMoney = (v, cur, dec) => !Number.isFinite(v) ? '—' : (cur || '¥') + nf(v, dec || 0);
 const methodLabel = (m, dir) => !m ? '—' : t(m === '95' ? 'bill.m_95' : 'bill.m_volume') + (dir ? ' · ' + t('bill.dir_' + dir) : '');
 // A tier list is long enough to push the amount off the table; the cell
 // says "tiered" and carries the whole list as its title (the detail
@@ -2174,19 +2297,27 @@ const prettyPrice = (p, cur) => {
   });
   return parts.join(' · ') + ' ' + unit;
 };
-// The billing page's tabs: the usage bill, and the customer side that
-// belongs to it (customers, contracts, invoices) from billing/.
-const BILL_TABS = [['usage', 'bill.tab_usage'], ['inventory', 'src.names'], ['customers', 'bill.tab_customers'], ['contracts', 'bill.tab_contracts'], ['invoices', 'bill.tab_invoices']];
-const billTabs = () => `<div class="seg settabs" role="tablist">${BILL_TABS.filter(([k]) => k === 'usage' || adm()).map(([k, n]) =>
-  `<button role="tab" data-billtab="${k}" aria-selected="${(state.bt || 'usage') === k}">${esc(t(n))}</button>`).join('')}</div>`;
-document.addEventListener('click', e => { const b = e.target.closest('[data-billtab]'); if (b && b.dataset.billtab !== (state.bt || 'usage')) { state.bt = b.dataset.billtab; render(); } });
+// The billing page's tabs. Usage is drawn here; the desk, the customers
+// with their contracts and invoices, and the cost side by billing/.
+const BILL_TABS = [['desk', 'bill.tab_desk'], ['customers', 'bill.tab_customers'], ['invoices', 'bill.tab_invoices'], ['usage', 'bill.tab_usage'], ['cost', 'bill.tab_cost'], ['audit', 'bill.tab_audit']];
+const billTab = () => { const [a, b] = (state.bt || 'desk').split('/'); return a === 'cost' && b === 'audit' ? 'audit' : ({contracts: 'customers', preview: 'customers'})[a] || a; };
+const billTabs = () => adm() ? `<div class="seg settabs" role="tablist">${BILL_TABS.map(([k, n]) =>
+  `<button role="tab" data-billtab="${k}" aria-selected="${billTab() === k}">${esc(t(n))}</button>`).join('')}</div>` : '';
+document.addEventListener('click', e => { const b = e.target.closest('[data-billtab]'); if (b && b.dataset.billtab !== state.bt) { state.bt = b.dataset.billtab; render(true); } });
 views.billing = async (el) => {
-  if (!paid() && !(me && me.readonly)) return paidPage(el, 'billing');
-  const ro = !!(me && me.readonly);
-  if (state.bt === 'inventory' && adm()) return views.names(el, billTabs());
-  if (state.bt && state.bt !== 'usage' && adm()) {
-    el.innerHTML = `${billTabs()}<div class="bp bphost" id="bpHost"></div>`;
-    await window.T66Bill.mount($('#bpHost'), state.bt, {lang: LANG, admin: true});
+  const ro = isRO();
+  if (!paid() && !ro) return paidPage(el, 'billing');
+  // without the licence for customer billing the page opens on the traffic
+  // of the product lines
+  if (adm() && !customersOpen()) state.bt ||= 'usage';
+  if (adm() && !billDrillPending && state.bt !== 'usage') {
+    if (!customersOpen()) {
+      const tab = BILL_TABS.find(([k]) => k === billTab()) || BILL_TABS[0];
+      el.innerHTML = `${billTabs()}<div class="grid"><div class="panel c12">${paywall(t(tab[1]), t(billTab() === 'cost' ? 'pay.lead_cost' : 'pay.lead_customers'), 'pay.note_msp')}</div></div>`;
+      return;
+    }
+    el.innerHTML = `${billTabs()}<div id="bpHost"></div>`;
+    await window.T66.billingPage($('#bpHost'), state.bt || 'desk');
     return;
   }
   state.bt = 'usage';
@@ -2234,7 +2365,7 @@ views.billing = async (el) => {
     return p;
   };
   const overviewParams = () => {
-    const p = rangeParams(new URLSearchParams({tz: String(-new Date().getTimezoneOffset())}));
+    const p = rangeParams(new URLSearchParams(billZone()));
     p.set('group_by', ro ? me.kind : billGroup);
     p.set('granularity', billGran);
     const q = ($('#blSearch') || {}).value;
@@ -2257,7 +2388,7 @@ views.billing = async (el) => {
     showStmt(false);
     const box = $('#blMain');
     box.innerHTML = `<div class="panel"><div class="empty">${esc(t('bill.loading'))}</div></div>`;
-    const p = rangeParams(new URLSearchParams({tz: String(-new Date().getTimezoneOffset())}));
+    const p = rangeParams(new URLSearchParams(billZone()));
     p.set(kind === 'product' ? 'product' : kind === 'pool' ? 'pool' : kind === 'subnet' ? 'subnet' : kind === 'group' ? 'group' : 'vip', name);
     const res = await fetch('/api/billing?' + p).catch(() => null);
     const j = res ? await res.json().catch(() => ({})) : {};
@@ -2267,6 +2398,8 @@ views.billing = async (el) => {
     const belongs = [j.product, j.host, j.network, j.prefix, j.pool ? t('bill.pool_of', {n: j.pool}) : ''].filter(Boolean).join(' · ');
     const chg = j.charge;
     const money = v => fmtMoney(v, j.currency, j.currency_decimals);
+    // a day before the first data is not a day without traffic
+    const first = j.data_from ? localInput(j.data_from).slice(0, 10) : '', measured = d => d.day >= first;
     box.innerHTML = `${back}<div class="panel">
       <div class="blhead"><div><h2>${esc(String(name).split(',').join(', '))}</h2>
         <div class="muted">${esc(kindLabel(kind, name))}${belongs ? ' · ' + esc(belongs) : ''}</div>
@@ -2290,11 +2423,11 @@ views.billing = async (el) => {
       <div class="chart" id="blChart" style="height:220px" aria-label="${esc(t('bill.rate_title'))}"></div>
       <div class="legend" id="blLegend"></div>
       ${(j.members || []).length > 1 ? `${h3(t('bill.members_n', {n: nf(j.members.length)}))}
-      <table class="bltab"><tr><th>${esc(t('bill.vip'))}</th><th class="num">${esc(t('if.in'))}</th><th class="num">${esc(t('if.out'))}</th><th class="num">${esc(t('bill.total'))}</th></tr>
-      ${j.members.map(m => `<tr data-blmember="${esc(m.addr)}" tabindex="0" class="blclick"><td><code>${esc(m.addr)}</code></td><td class="num">${fmtBytes(m.in_bytes)}</td><td class="num">${fmtBytes(m.out_bytes)}</td><td class="num"><b>${fmtBytes(m.bytes)}</b></td></tr>`).join('')}</table>` : ''}
+      <div class="blmembers"><table class="bltab"><tr><th>${esc(t('bill.vip'))}</th><th class="num">${esc(t('if.in'))}</th><th class="num">${esc(t('if.out'))}</th><th class="num">${esc(t('bill.total'))}</th></tr>
+      ${[...j.members].sort((a, b) => b.bytes - a.bytes).map(m => `<tr data-blmember="${esc(m.addr)}" tabindex="0" class="blclick"><td><code>${esc(m.addr)}</code></td><td class="num">${fmtBytes(m.in_bytes)}</td><td class="num">${fmtBytes(m.out_bytes)}</td><td class="num"><b>${fmtBytes(m.bytes)}</b></td></tr>`).join('')}</table></div>` : ''}
       ${(j.days || []).length ? `${h3(t('bill.daily_title'))}
       <table class="bltab"><tr><th>${esc(t('st.day'))}</th><th class="num">${esc(t('if.in'))}</th><th class="num">${esc(t('if.out'))}</th><th class="num">${esc(t('bill.inside'))}</th><th class="num">${esc(t('bill.total'))}</th></tr>
-      ${j.days.map(d => `<tr><td>${esc(d.day)}</td><td class="num">${fmtBytes(d.in_bytes)}</td><td class="num">${fmtBytes(d.out_bytes)}</td><td class="num">${fmtBytes(Math.max(0, d.in_bytes + d.out_bytes - d.bytes))}</td><td class="num"><b>${fmtBytes(d.bytes)}</b></td></tr>`).join('')}</table>` : ''}
+      ${j.days.map(d => { const v = n => measured(d) ? fmtBytes(n) : '—'; return `<tr><td class="nw">${esc(d.day)}</td><td class="num">${v(d.in_bytes)}</td><td class="num">${v(d.out_bytes)}</td><td class="num">${v(Math.max(0, d.in_bytes + d.out_bytes - d.bytes))}</td><td class="num"><b>${v(d.bytes)}</b></td></tr>`; }).join('')}</table>` : ''}
       <div id="blStmtOf"></div>
       <p class="blnote">${esc(t('bill.note'))}</p></div>`;
     tsChart($('#blChart'), {times: j.times, settledTo: j.settled_to, dataFrom: j.data_from, empty: esc(t('empty.nodata')),
@@ -2336,7 +2469,7 @@ views.billing = async (el) => {
   const load = async () => {
     showStmt(true);
     const box = $('#blMain');
-    if (ro) say(`${t('bill.object')}: ${me.object}`); else say('');
+    say('');
     const keepSearch = ($('#blSearch') || {}).value || '';
     const res = await fetch('/api/billing/overview?' + overviewParams()).catch(() => null);
     const j = res ? await res.json().catch(() => ({})) : {};
@@ -2361,26 +2494,31 @@ views.billing = async (el) => {
         ${priced ? '' : kpi(esc(t('bill.objects')), nf(sm.objects), sm.complete ? '' : esc(t('partial.title')))}
       </div></div>
       <div class="panel">
-        <div class="blhead"><h2>${esc(t('bill.list_title'))}</h2>
+        <div class="blhead"><h2>${esc(t('bill.tab_usage'))}</h2>
           <span class="grow"></span>
           ${searchOn ? `<input id="blSearch" type="search" placeholder="${esc(t('bill.search'))}" aria-label="${esc(t('bill.search'))}" value="${esc(keepSearch)}">` : ''}
           <label class="bllab">${esc(t('bill.group_by'))} <select id="blGroup">${['product', 'pool', 'group', 'ip', 'subnet', 'object'].map(k => `<option value="${k}" ${billGroup === k ? 'selected' : ''}>${esc(t('bill.g_' + k))}</option>`).join('')}</select></label>
         </div>
-        ${rows.length ? `<div class="blwrap"><table class="bltab"><thead><tr>
+        ${j.truncated ? `<p class="blcut" role="status">${esc(t('bill.cut', {n: nf(j.counted), total: nf(j.objects)}))}</p>` : ''}
+        ${rows.length ? `<div class="blwrap"><table class="bltab lgtab"><thead><tr>
           ${sortTh('name', t('bill.s_name'))}${sortTh('bytes', t('col.traffic'), 'num')}${sortTh('share', t('bill.share'))}
           <th class="num">${esc(t('bill.p95'))}</th>${priced ? `<th>${esc(t('bill.method'))}</th>` : ''}
           ${sortTh('delta_pct', t('bill.s_delta'), 'num')}${priced ? `<th class="num">${esc(t('bill.amount'))}</th>` : ''}</tr></thead><tbody>
           ${rows.map((r, i) => `<tr data-blrow="${i}" tabindex="0" class="blclick">
             <td><b>${esc(r.name)}</b>${r.label ? ` <span class="muted">${esc(r.label)}</span>` : ''}
               <div class="blsub">${esc(kindLabel(r.kind, r.name))}${r.members > 1 ? ' · ' + esc(t('bill.members_n', {n: nf(r.members)})) : ''}${r.pool ? ' · ' + esc(t('bill.pool_of', {n: r.pool})) : ''}${r.belongs && r.kind === 'vip' ? ' · ' + esc(r.belongs) : ''}</div></td>
-            <td class="num"><b>${fmtBytes(r.bytes)}</b><div class="blsub">${esc(t('if.in'))} ${fmtBytes(r.in_bytes)} · ${esc(t('if.out'))} ${fmtBytes(r.out_bytes)}</div></td>
-            <td class="blshare">${bar(r.share || 0, maxShare)}<span class="muted">${nf((r.share || 0) * 100, 1)}%</span></td>
-            <td class="num">${fmtBps(r.p95_bps)}</td>
-            ${priced ? `<td class="blmeth">${r.charge ? `${esc(methodLabel(r.method, r.dir))}<div class="blsub">${priceCell(r.charge.price_text || '', j.currency)}${r.charge.method === '95' && r.charge.commit_bps ? ' · ' + esc(t('bill.commit')) + ' ' + fmtBps(r.charge.commit_bps) : ''}</div>` : '<span class="muted">—</span>'}</td>` : ''}
-            <td class="num ${r.delta_pct > 0 ? 'up' : r.delta_pct < 0 ? 'down' : ''}">${fmtDelta(r.delta_pct)}</td>
-            ${priced ? `<td class="num"><b>${r.charge ? money(r.charge.amount) : '—'}</b></td>` : ''}</tr>`).join('')}
-          </tbody><tfoot><tr><td><b>${esc(t('bill.sum'))}</b></td><td class="num"><b>${fmtBytes(sm.bytes)}</b></td><td></td><td></td>${priced ? '<td></td>' : ''}
-            <td class="num"><b>${fmtDelta(sm.delta_pct)}</b></td>${priced ? `<td class="num"><b>${money(sm.amount)}</b></td>` : ''}</tr></tfoot>
+            <td class="num" data-l="${esc(t('col.traffic'))}"><b>${fmtBytes(r.bytes)}</b><div class="blsub">${esc(t('if.in'))} ${fmtBytes(r.in_bytes)} · ${esc(t('if.out'))} ${fmtBytes(r.out_bytes)}</div></td>
+            <td class="blshare" data-l="${esc(t('bill.share'))}">${bar(r.share || 0, maxShare)}<span class="muted">${nf((r.share || 0) * 100, 1)}%</span></td>
+            <td class="num" data-l="${esc(t('bill.p95'))}">${fmtBps(r.p95_bps)}</td>
+            ${priced ? `<td class="blmeth" data-l="${esc(t('bill.method'))}">${r.charge ? `${esc(methodLabel(r.method, r.dir))}<div class="blsub">${priceCell(r.charge.price_text || '', j.currency)}${r.charge.method === '95' && r.charge.commit_bps ? ' · ' + esc(t('bill.commit')) + ' ' + fmtBps(r.charge.commit_bps) : ''}</div>` : r.contract ? `<a href="#v=billing&bt=${encodeURIComponent('contracts/' + r.contract)}" data-blcontract>${esc(t('bill.by_contract', {n: r.contract}))}</a>` : '<span class="muted">—</span>'}</td>` : ''}
+            <td class="num ${r.delta_pct > 0 ? 'up' : r.delta_pct < 0 ? 'down' : ''}" data-l="${esc(t('bill.s_delta'))}">${fmtDelta(r.delta_pct)}</td>
+            ${priced ? `<td class="num" data-l="${esc(t('bill.amount'))}"><b>${r.charge ? money(r.charge.amount) : '—'}</b></td>` : ''}</tr>`).join('')}
+          ${(j.pools || []).map(x => `<tr class="blpool"><td><b>${esc(x.name)}</b><div class="blsub">${esc(t('bill.g_pool'))} · ${esc(t('bill.pool_members', {n: x.members.join(', ')}))}</div></td><td></td><td></td>
+            ${x.charge && x.charge.rate95_bps ? `<td class="num" data-l="${esc(t('bill.p95'))}">${fmtBps(x.charge.rate95_bps)}</td>` : '<td></td>'}
+            ${priced ? `<td class="blmeth" data-l="${esc(t('bill.method'))}">${x.charge ? `${esc(methodLabel(x.charge.method, x.charge.dir))}<div class="blsub">${priceCell(x.charge.price_text || '', j.currency)}${x.charge.commit_bps ? ' · ' + esc(t('bill.commit')) + ' ' + fmtBps(x.charge.commit_bps) : ''}</div>` : ''}</td>` : ''}
+            <td></td>${priced ? `<td class="num" data-l="${esc(t('bill.amount'))}"><b>${x.charge ? money(x.charge.amount) : '—'}</b></td>` : ''}</tr>`).join('')}
+          </tbody><tfoot><tr><td><b>${esc(t('bill.sum'))}</b></td><td class="num" data-l="${esc(t('col.traffic'))}"><b>${fmtBytes(sm.bytes)}</b></td><td></td><td></td>${priced ? '<td></td>' : ''}
+            <td class="num" data-l="${esc(t('bill.s_delta'))}"><b>${fmtDelta(sm.delta_pct)}</b></td>${priced ? `<td class="num" data-l="${esc(t('bill.amount'))}"><b>${money(sm.amount)}</b></td>` : ''}</tr></tfoot>
         </table></div>` : `<div class="empty">${esc(t('bill.no_objects'))}</div>`}
         ${(j.total_rows || 0) > 50 ? `<div class="blctl" style="margin-top:8px">
           <button class="btn sm" id="blPrevPage" ${billOffset ? '' : 'disabled'}>${esc(t('bill.prev_page'))}</button>
@@ -2405,6 +2543,7 @@ views.billing = async (el) => {
       tr.onclick = open;
       tr.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
     });
+    box.querySelectorAll('[data-blcontract]').forEach(a => a.onclick = a.onkeydown = e => e.stopPropagation());
     box.querySelectorAll('[data-blsort] button').forEach(b => b.onclick = () => { billSort = b.parentElement.dataset.blsort; billOffset = 0; load(); });
     $('#blGroup').onchange = e => { billGroup = e.target.value; billOffset = 0; load(); };
     const pp = $('#blPrevPage'), np = $('#blNextPage');
@@ -2508,7 +2647,7 @@ function stmtHTML(j, sum) {
 h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:22px 0 6px}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #ccc;padding:5px 8px;text-align:start}td.n,th.n{text-align:end;font-variant-numeric:tabular-nums}
 code{font:12px ui-monospace,monospace;word-break:break-all}.m{color:#555;font-size:12px}@media print{body{margin:0}}</style></head><body>
 <h1>${esc(t('st.doc', {m: j.month, g: j.group}))}</h1>
-<div class="m">${esc(t('st.frozen_at'))}: ${esc(new Date(j.frozen_at).toLocaleString(LANG))} · UTC${tz} · traffic66 ${esc(j.version || '')}</div>
+<div class="m">${esc(t('st.frozen_at'))}: ${esc(new Date(j.frozen_at).toLocaleString(LANG))} · UTC${tz}${j.tz ? ' ' + esc(j.tz) : ''} · traffic66 ${esc(j.version || '')}</div>
 ${j.complete ? '' : `<p><b>${esc(t('st.partial'))}</b></p>`}
 <h2>${esc(t('st.figures'))}</h2><table>
 ${row(t('bill.vip'), (j.vips || []).map(v => `<code>${esc(v)}</code>`).join(', '))}
@@ -2534,7 +2673,7 @@ async function stmtPanel(box) {
     const rows = verify || await load();
     box.innerHTML = `<div class="ph"><h2>${esc(t('st.title'))}</h2><span class="sub">${esc(t('st.sub'))}</span>
       <span style="margin-inline-start:auto;display:flex;gap:6px">${adm() ? `<button class="btn sm" id="stFreeze">${esc(t('st.freeze'))}</button>` : ''}${me && me.readonly ? '' : `<button class="btn sm" id="stVerify">${esc(t('st.verify'))}</button>`}</span></div>
-      <div id="stMsg" style="font-size:var(--fs-5);min-height:1.2em;margin:4px 0"></div>
+      <div id="stMsg" role="status" style="font-size:var(--fs-5);min-height:1.2em;margin:4px 0"></div>
       ${rows.length ? `<table><tr><th>${esc(t('st.col_month'))}</th><th>${esc(t('bill.product'))}</th><th class="num">${esc(t('bill.total'))}</th><th class="num">${esc(t('bill.p95'))}</th><th class="num">${esc(t('bill.amount'))}</th><th>${esc(t('st.frozen_at'))}</th><th><span class="vh">#</span></th></tr>
       ${rows.map((x, i) => `<tr><td>${esc(x.month)}</td><td>${esc(x.group || x.file)} ${x.ok === false ? `<b style="color:var(--crit)">${esc(t('st.bad_one'))}</b>` : x.ok ? '✓' : ''}</td><td class="num">${fmtBytes(x.bytes)}</td><td class="num">${fmtBps(x.p95_bps)}</td><td class="num">${x.amount != null ? '<b>' + esc(fmtMoney(x.amount, x.currency, x.currency_decimals)) + '</b>' : x.pool ? esc(t('bill.pool_of', {n: x.pool})) : '—'}</td><td class="nw">${x.frozen_at ? esc(new Date(x.frozen_at).toLocaleDateString(LANG)) : ''}</td>
         <td class="nw" style="text-align:end"><button class="btn sm" data-stp="${i}">${esc(t('st.print'))}</button> <button class="btn sm" data-sth="${i}">HTML</button> <a class="btn sm" href="/api/statements/file?month=${encodeURIComponent(x.month)}&file=${encodeURIComponent(x.file)}&format=csv">CSV</a> <a class="btn sm" href="/api/statements/file?month=${encodeURIComponent(x.month)}&file=${encodeURIComponent(x.file)}">JSON</a></td></tr>`).join('')}</table>`
@@ -2560,11 +2699,29 @@ async function stmtPanel(box) {
     if (fz) fz.onclick = async () => {
       const d = new Date(), last = new Date(d.getFullYear(), d.getMonth() - 1, 1);
       const m = `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, '0')}`;
-      const r = await fetch('/api/statements?' + new URLSearchParams({month: m, tz: String(-d.getTimezoneOffset())}), {method: 'POST'});
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) { msg.style.color = 'var(--crit)'; msg.textContent = failText(r, j); return; }
-      await draw();
-      box.querySelector('#stMsg').textContent = (j.frozen || []).length ? t('st.frozen', {n: (j.frozen || []).length}) : t('st.nothing');
+      const review = $('#freezeReview');
+      const offset = -last.getTimezoneOffset();
+      $('#freezePeriod').textContent = m;
+      $('#freezeOffset').textContent = (offset < 0 ? '−' : '+') +
+        String(Math.floor(Math.abs(offset) / 60)).padStart(2, '0') + ':' +
+        String(Math.abs(offset) % 60).padStart(2, '0');
+      review.returnValue = 'cancel';
+      review.showModal();
+      await new Promise(resolve => review.addEventListener('close', resolve, {once: true}));
+      if (review.returnValue !== 'freeze' || !fz.isConnected || !adm()) return;
+      fz.disabled = true;
+      try {
+        const r = await fetch('/api/statements?' + new URLSearchParams({month: m, ...billZone(last)}), {method: 'POST'});
+        const j = await r.json();
+        if (!r.ok) { msg.style.color = 'var(--crit)'; msg.textContent = failText(r, j); return; }
+        await draw();
+        box.querySelector('#stMsg').textContent = j.frozen?.length ? t('st.frozen', {n: j.frozen.length}) : t('st.nothing');
+      } catch {
+        msg.style.color = 'var(--crit)';
+        msg.textContent = t('err.network');
+      } finally {
+        fz.disabled = false;
+      }
     };
     const vfy = box.querySelector('#stVerify');
     if (vfy) vfy.onclick = async () => {
@@ -2747,7 +2904,7 @@ views.account = async (el) => {
     if (r.ok) toks = (await r.json()).tokens || [];
   }
   const userRows = users ? users.users.map(u => `<tr><td><b>${esc(u)}</b>${u === users.admin ? ` <span class="tag">${t('acct.admin_tag')}</span>` : ''}</td>
-      <td class="nw"><button class="btn" data-reset="${esc(u)}">${t('acct.reset')}</button>${u === users.admin ? '' : ` <button class="btn" data-udel="${esc(u)}">${t('acct.delete')}</button>`}</td></tr>
+      <td class="nw">${u === users.admin ? '' : `<button class="btn" data-reset="${esc(u)}">${t('acct.reset')}</button> <button class="btn" data-udel="${esc(u)}">${t('acct.delete')}</button>`}</td></tr>
       <tr data-resetrow="${esc(u)}" hidden><td colspan="2"><form class="acctinline" data-resetform="${esc(u)}"><input type="password" name="pw" placeholder="${esc(t('acct.new'))}" autocomplete="new-password" required> <button class="primary" type="submit">${t('acct.save')}</button></form></td></tr>`).join('') : '';
   el.innerHTML = `${setTabs(tokPage ? 'tokens' : 'account')}<div class="grid">
     ${tokPage ? '' : panel(users ? 'c6' : 'c12', t('acct.title_pw'), esc(m.user || ''), pwForm)}
@@ -2859,18 +3016,20 @@ views.threats = async (el) => {
   const hosts = new Set(rows.map(r => r.extra.split('|')[1] === '2' ? r.key3 : r.key2));
   const sent = outRows.reduce((s, r) => s + r.wire, 0);
   const active = (d.list_info || []).filter(l => !l.expired);
-  const nLists = active.length, nEntries = active.reduce((a, l) => a + l.entries, 0);
+  const lib = d.library || {}, libOn = lib.state !== 'cleared' && !lib.old;
+  const nLists = active.length + (libOn ? 1 : 0), nEntries = active.reduce((a, l) => a + l.entries, 0) + (libOn ? lib.marking + lib.networks : 0);
   const manage = admOnly(`<button class="btn sm" data-settab="geodb">${esc(t('thr.manage_link'))}</button>`);
   const where = t('nav.sources') + ' → ' + t('nav.geodb');
-  el.innerHTML = `<div class="grid">
-    <div class="panel c12"><div class="kpis" style="grid-template-columns:repeat(4,1fr)">
+  el.innerHTML = `${threatTabs('threats')}<div class="grid">
+    <div class="panel c12"><div class="kpis k4">
       <div class="kpi"><div class="lab">${t('thr.hosts')}</div><div class="n">${nf(hosts.size)}</div></div>
       <div class="kpi"><div class="lab">${t('thr.upload')}</div><div class="n ${sent ? 'up' : ''}">${fmtBytes(sent)}</div></div>
       <div class="kpi"><div class="lab">${t('thr.flows')}</div><div class="n">${nf(rows.reduce((s, r) => s + r.flows, 0))}</div></div>
       <div class="kpi"><div class="lab">${t('thr.lists')}</div><div class="n">${nf(nLists)}</div><div class="d muted">${esc(t('thr.entries', {n: nf(nEntries)}))} ${manage}</div></div>
     </div></div>
-    ${panel('c12', t('thr.table'), t('thr.sub'), Object.keys(lists).length === 0 ? `<div class="empty">${esc(t('thr.no_lists', {where}))}</div>` : `<table><tr><th>${t('col.list')}</th><th>${t('col.client')}</th><th>${t('col.server')}</th><th>${t('col.country')}</th><th>${t('col.asn')}</th><th>${t('col.direction')}</th><th class="num">${t('col.traffic')}</th><th class="num">${t('col.flows')}</th></tr>
-      ${rows.map(r => { const [cc, dir] = r.extra.split('|'); const out = dir === '1'; return `<tr><td>${status(out ? 'bad' : 'warn', r.key)}</td><td>${ipCell(r.key2)}</td><td>${ipCell(r.key3)}</td><td>${cc ? V('country', cc, country(cc)) : ''}</td><td>${r.asn ? `AS${r.asn}${r.org ? ` <span class="muted">${esc(r.org)}</span>` : ''}` : ''}</td><td class="${out ? 'up' : ''}">${t('dir.' + dir)}</td><td class="num ${out ? 'up' : ''}">${fmtBytes(r.wire)}</td><td class="num">${nf(r.flows)}</td></tr>`; }).join('') || `<tr><td colspan="8" class="empty">${t('thr.none')}</td></tr>`}</table>`)}
+    ${window.T66.trust.ownPanel(d)}
+    ${panel('c12', t('thr.table'), t('thr.sub'), !nLists ? `<div class="empty">${esc(t('thr.no_lists', {where}))}</div>` : `<table><tr><th>${t('col.list')}</th><th>${t('col.client')}</th><th>${t('col.server')}</th><th>${t('col.country')}</th><th>${t('col.asn')}</th><th>${t('col.direction')}</th><th class="num">${t('col.traffic')}</th><th class="num">${t('col.flows')}</th>${admOnly('<th><span class="vh">#</span></th>')}</tr>
+      ${rows.map(r => { const [cc, dir] = r.extra.split('|'); const out = dir === '1'; return `<tr><td>${status(out ? 'bad' : 'warn', listName(r.key))}</td><td>${ipCell(r.key2)}</td><td>${ipCell(r.key3)}</td><td>${cc ? V('country', cc, country(cc)) : ''}</td><td>${r.asn ? `AS${r.asn}${r.org ? ` <span class="muted">${esc(r.org)}</span>` : ''}` : ''}</td><td class="${out ? 'up' : ''}">${t('dir.' + dir)}</td><td class="num ${out ? 'up' : ''}">${fmtBytes(r.wire)}</td><td class="num">${nf(r.flows)}</td>${admOnly(`<td class="nw" style="text-align:end">${window.T66.trust.button(r.listed)}</td>`)}</tr>`; }).join('') || `<tr><td colspan="9" class="empty">${t('thr.none')}</td></tr>`}</table>`)}
   </div>`;
 };
 
@@ -2929,8 +3088,8 @@ async function threatPanels(host) {
         <div style="display:flex;justify-content:space-between;gap:10px;margin-top:6px"><span class="muted" style="font-size:var(--fs-4)">${esc(t('thr.edit_hint'))}</span><span id="thrMsg" style="font-size:var(--fs-5)"></span></div>
       </div>` : ''}`)}
     <div class="panel c12" id="thrRetro" hidden></div>
-    ${panel('c6', t('thr.trusted'), '', `<p class="muted" style="font-size:var(--fs-4);margin:0 0 8px">${esc(t('thr.trusted_sub'))}</p><textarea class="inv thrtext" id="trText" rows="3" spellcheck="false" placeholder="${esc(t('thr.trusted_ph'))}"${can ? '' : ' readonly'}>${esc(d.trusted || '')}</textarea>
-      ${can ? `<div style="display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:8px"><span id="trMsg" style="font-size:var(--fs-5)"></span><button class="primary" id="trGo">${esc(t('acct.save'))}</button></div>` : ''}`)}
+    ${panel('c6', t('thr.trusted'), '', `<p class="muted" style="font-size:var(--fs-4);margin:0 0 8px">${esc(t('thr.trusted_sub'))}</p>${window.T66.trust.lines(d, can)}<details class="trtext"${(d.trusted_rows || []).length ? '' : ' open'}><summary>${esc(t('tr.text'))}</summary><textarea class="inv thrtext" id="trText" rows="4" spellcheck="false" placeholder="${esc(t('thr.trusted_ph'))}"${can ? '' : ' readonly'}>${esc(d.trusted || '')}</textarea>
+      ${can ? `<div style="display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:8px"><span id="trMsg" style="font-size:var(--fs-5)"></span><button class="primary" id="trGo">${esc(t('acct.save'))}</button></div>` : ''}</details>`)}
     ${gp ? panel('c6', t('geo.policy'), '', `<p class="muted" style="font-size:var(--fs-4);margin:0 0 8px">${esc(t('geo.policy_sub'))}</p>
       ${paid() ? '' : `<div class="verdict warn" style="margin:0 0 8px">${esc(t('pay.note'))}</div>`}
       <div class="afield"><input id="gpText" value="${esc((gp.countries || []).join(', '))}" placeholder="${esc(t('geo.policy_ph'))}" spellcheck="false"${can && paid() && gp.editable ? '' : ' disabled'}></div>
@@ -2951,6 +3110,7 @@ async function threatPanels(host) {
   };
   if (!can) return;
   const again = () => threatPanels(host);
+  window.T66.trust.bindLines(host, again);
   host.querySelectorAll('[data-thretro]').forEach(b => b.onclick = () => retroSearch(q('#thrRetro'), b.dataset.thretro));
   host.querySelectorAll('[data-thrm]').forEach(b => b.onclick = async () => {
     if (!confirm(t('thr.confirm_rm', {x: b.dataset.thrm}))) return;
@@ -2992,7 +3152,8 @@ async function threatPanels(host) {
     const r = await fetch('/api/threats/trusted', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text: q('#trText').value})});
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { msg.style.color = 'var(--crit)'; msg.textContent = failText(r, j); return; }
-    msg.style.color = 'var(--good)'; msg.textContent = t('thr.trusted_saved', {n: nf(j.trusted_entries)});
+    toast(t('thr.trusted_saved', {n: nf(j.trusted_entries)}));
+    loadStatus(); again();
   };
 }
 
@@ -3003,6 +3164,61 @@ function recCols() {
   return new Set(REC_COLS.filter(c => c[1]).map(c => c[0]));
 }
 const tcpFlags = f => ['FIN', 'SYN', 'RST', 'PSH', 'ACK', 'URG'].filter((_, i) => f & (1 << i)).join(' ');
+// What travelled inside tunnels. The addresses here are the inner ones;
+// the rest of the pages keep the outer headers, as bills do.
+// what an identifier is depends on the tunnel: L2TP has two numbers in it
+const tunId = x => !x.id ? '—' : ENCAP[x.encap] === 'L2TP' ? (x.id >>> 16) + '/' + (x.id & 65535) : String(x.id);
+views.tunnels = async (el) => {
+  if (!paid()) return paidPage(el, 'tunnels');
+  const sel = state.tun;
+  const d = await api('tunnels', sel ? {encap: sel.encap, id: sel.id, a: sel.a, b: sel.b} : {});
+  const tunnels = d.tunnels || [], convs = d.convs || [], hosts = d.top_hosts || [], svcs = d.services || [], se = d.series || {names: [], values: []};
+  if (!tunnels.length) {
+    el.innerHTML = `<div class="panel"><div class="ph"><h2>${t('nav.tunnels')}</h2></div><p class="empty">${esc(t(state.f.length ? 'tun.nomatch' : 'tun.none'))}</p></div>`;
+    return;
+  }
+  const other = `<span class="muted">${esc(t('tun.other'))}</span>`, inner = ip => ip ? ipCell(ip) : other;
+  const outer = ip => `<span data-ip="${esc(ip)}">${names.get(ip) ? esc(names.get(ip)) + ` <span class="ip">${esc(ip)}</span>` : esc(ip)}</span>`;
+  const on = x => sel && sel.encap === x.encap && sel.id === x.id && sel.a === x.a && sel.b === x.b;
+  const title = x => `${ENCAP[x.encap] || x.encap}${x.id ? ' ' + tunId(x) : ''} · ${x.a} ⇄ ${x.b}`;
+  const svc = (p, port) => port ? port + '/' + (p === 6 ? 'tcp' : p === 17 ? 'udp' : proto(p)) : proto(p);
+  const serName = k => {
+    if (k === '__other__') return t('other');
+    const p = k.split('|');
+    return p.length === 2 ? svc(+p[0], +p[1]) : title({encap: +p[0], id: +p[1], a: p[2], b: p[3]});
+  };
+  const areas = se.names.map((k, i) => ({name: serName(k), color: k === '__other__' ? 'var(--other)' : COLORS[i], data: se.values[i]}));
+  const hmax = Math.max(1, ...hosts.map(h => h.in + h.out)), smax = Math.max(1, ...svcs.map(v => v.bytes)), tmax = Math.max(1, ...tunnels.map(x => x.bytes));
+  const kpi = (lab, n, sub) => `<div class="kpi"><div class="lab">${esc(lab)}</div><div class="n">${n}</div><div class="d muted">${sub || '&nbsp;'}</div></div>`;
+  const share = d.all > 0 && !state.f.some(f => f.k === 'ip') ? esc(t('tun.share', {p: nf(100 * d.bytes / d.all, 1) + '%'})) : '';
+  el.innerHTML = `<div class="grid">
+    <div class="panel c12"><div class="ph"><h2>${sel ? esc(title(sel)) : t('nav.tunnels')}</h2><span class="sub">${esc(t('tun.sub'))}</span>
+      ${sel ? `<button class="btn" id="tunAll" style="margin-inline-start:auto">${esc(t('tun.all'))}</button>` : ''}</div>
+      <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:14px">
+        ${kpi(t('tun.carried'), fmtBytes(d.bytes), share)}
+        ${kpi(t('rc.packets'), nf(d.pkts), d.pkts ? esc(t('tun.avg', {n: nf(d.bytes / d.pkts)})) : '')}
+        ${sel ? '' : kpi(t('tun.count'), nf(d.count))}
+        ${kpi(t('tun.hosts'), nf(d.hosts))}</div>
+      <div class="chart" id="chTun" style="height:220px" role="img" aria-label="${esc(t(sel ? 'tun.by_service' : 'tun.by_tunnel'))}"></div>
+      <div class="legend">${areas.map(a => `<span><i style="background:${a.color}"></i>${esc(a.name)}</span>`).join('')}</div></div>
+    ${panel('c12', t('tun.list'), d.count > tunnels.length ? esc(t('tun.shown', {n: nf(tunnels.length), all: nf(d.count)})) : '', `<div class="tablewrap"><table class="wide"><thead><tr><th>${t('tun.type')}</th><th class="num">${t('tun.id')}</th><th>${t('tun.ends')}</th><th class="num">${t('rc.traffic')}</th><th style="width:16%">${t('col.share')}</th><th class="num">${t('rc.packets')}</th><th><span class="vh">#</span></th></tr></thead><tbody>
+      ${tunnels.map((x, i) => `<tr><td data-l="${esc(t('tun.type'))}">${esc(ENCAP[x.encap] || x.encap)}</td><td class="num" data-l="${esc(t('tun.id'))}">${tunId(x)}</td><td data-l="${esc(t('tun.ends'))}">${outer(x.a)} ⇄ ${outer(x.b)}</td><td class="num" data-l="${esc(t('rc.traffic'))}">${fmtBytes(x.bytes)}</td><td class="stkbar">${bar(x.bytes, tmax)}</td><td class="num" data-l="${esc(t('rc.packets'))}">${nf(x.pkts)}</td>
+        <td class="num"><button class="btn sm" data-tun="${i}" aria-pressed="${on(x) ? 'true' : 'false'}">${esc(t(on(x) ? 'tun.all' : 'tun.inside'))}</button></td></tr>`).join('')}</tbody></table></div>`)}
+    ${panel('c6', t('tun.top_hosts'), '', `<table><tr><th>${t('tun.addr')}</th><th class="num">${t('if.in')}</th><th class="num">${t('if.out')}</th><th style="width:22%">${t('col.share')}</th></tr>
+      ${hosts.map(h => `<tr><td>${inner(h.ip)}</td><td class="num">${fmtBytes(h.in)}</td><td class="num">${fmtBytes(h.out)}</td><td>${bar(h.in + h.out, hmax)}</td></tr>`).join('') || `<tr><td colspan="4" class="empty">${emptyText()}</td></tr>`}</table>`)}
+    ${panel('c6', t('tun.top_services'), '', `<table><tr><th>${t('col.service')}</th><th class="num">${t('rc.traffic')}</th><th class="num">${t('rc.packets')}</th><th style="width:22%">${t('col.share')}</th></tr>
+      ${svcs.map(v => `<tr><td class="nw">${esc(svc(v.proto, v.port))}${v.app && v.port ? ` <span class="muted">${esc(v.app)}</span>` : ''}</td><td class="num">${fmtBytes(v.bytes)}</td><td class="num">${nf(v.pkts)}</td><td>${bar(v.bytes, smax)}</td></tr>`).join('') || `<tr><td colspan="4" class="empty">${emptyText()}</td></tr>`}</table>`)}
+    ${panel('c12', t('tun.conv'), '', `<div class="tablewrap"><table class="wide"><thead><tr><th>${t('tun.src')}</th><th>${t('tun.dst')}</th><th>${t('col.service')}</th><th class="num">${t('rc.traffic')}</th><th class="num">${t('rc.packets')}</th></tr></thead><tbody>
+      ${convs.map(c => `<tr><td data-l="${esc(t('tun.src'))}">${inner(c.src)}</td><td data-l="${esc(t('tun.dst'))}">${inner(c.dst)}</td><td data-l="${esc(t('col.service'))}">${c.src ? esc(svc(c.proto, c.port)) : '—'}</td><td class="num" data-l="${esc(t('rc.traffic'))}">${fmtBytes(c.bytes)}</td><td class="num" data-l="${esc(t('rc.packets'))}">${nf(c.pkts)}</td></tr>`).join('') || `<tr><td colspan="5" class="empty">${emptyText()}</td></tr>`}</tbody></table></div>`)}
+  </div>`;
+  tsChart($('#chTun'), {times: se.times, areas, settledTo: se.settled_to, dataFrom: se.data_from});
+  if ($('#tunAll')) $('#tunAll').onclick = () => { state.tun = null; render(); };
+  el.querySelectorAll('[data-tun]').forEach(b => b.onclick = () => {
+    const x = tunnels[+b.dataset.tun];
+    state.tun = on(x) ? null : {encap: x.encap, id: x.id, a: x.a, b: x.b};
+    render();
+  });
+};
 views.records = async (el) => {
   const key = state.r + JSON.stringify(state.f);
   if (state.rk !== key) { state.rk = key; state.rp = 0; }
@@ -3010,6 +3226,7 @@ views.records = async (el) => {
   const live = state.rl && !inSB();
   const d = await api('records', {limit: per, offset: page * per, stats: 1, ...(live ? {range: '15m'} : {})});
   const rows = d.rows || [], on = recCols(), total = d.total || 0, flows = d.flows ?? total, pages = Math.max(1, Math.ceil(total / per));
+  if (rows.some(r => r.threat)) on.add('list'); // a mark is shown whatever columns are chosen
   const cols = REC_COLS.filter(c => on.has(c[0])).map(c => c[0]);
   const cell = (c, r) => ({
     time: `<span class="muted nw">${new Intl.DateTimeFormat(LANG, {hour: '2-digit', minute: '2-digit', second: '2-digit'}).format(new Date(r.ts))}</span>`,
@@ -3019,7 +3236,7 @@ views.records = async (el) => {
     encap: r.encap ? V('encap', r.encap, ENCAP[r.encap]) : '<span class="muted">—</span>', traffic: fmtBytes(r.wire), packets: nf(r.pkts),
     device: ipCell(r.exporter, 'exporter'), in_if: r.in_if || '', out_if: r.out_if || '', vlan: r.vlan ? V('vlan', r.vlan, r.vlan) : '',
     flags: r.proto === 6 ? `<span class="muted">${tcpFlags(r.tcp_flags)}</span>` : '', sampling: r.mult > 1 ? '1:' + nf(r.mult) : '1:1',
-    asn: r.asn ? V('asn', r.asn, 'AS' + r.asn) : '', direction: t('dir.' + r.dir), list: r.threat ? status('bad', r.threat) : ''
+    asn: r.asn ? V('asn', r.asn, 'AS' + r.asn) : '', direction: t('dir.' + r.dir), list: r.threat ? `<span class="trmark">${status('bad', listName(r.threat))} ${window.T66.trust.button(r.listed || r.server)}</span>` : ''
   })[c];
   const num = new Set(['cport', 'port', 'traffic', 'packets', 'in_if', 'out_if', 'sampling']);
   const pager = `<div class="pager"><label>${t('rec.per_page')} <select id="recPer">${[50, 100, 200].map(n => `<option ${n === per ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
@@ -3077,7 +3294,7 @@ function ifVerdict(r, rc, dirIn) {
   return {text: t(dev < 0 ? 'if.low' : 'if.high', {dev: nf(Math.abs(dev) * 100, 1) + '%', causes: causes.join('; ')}), kind: 'warn', dev, err};
 }
 views.ifaces = async (el) => {
-  if (!paid()) return paidPage(el, 'ifaces');
+  if (!viewOpen('ifaces')) return paidPage(el, 'ifaces');
   const d = await api('ifaces');
   (d.ifaces || []).forEach(f => ifaceNames.set(f.exporter + '/' + f.ifindex, ifName(f) + ' · ' + (f.device || f.exporter)));
   // only the interfaces flows were sampled on: the other ends of those
@@ -3086,10 +3303,11 @@ views.ifaces = async (el) => {
   const sampled = (d.ifaces || []).filter(f => !f.peer);
   const list = (sampled.length ? sampled : d.ifaces || []).slice().sort((a, b) => (!!a.peer - !!b.peer) || (!!b.has_counters - !!a.has_counters) || ((devKind(b) === 'warn') - (devKind(a) === 'warn')));
   const keyOf = f => f.exporter + '/' + f.ifindex;
-  // with several devices the list groups by device (a stable sort: the
-  // problems-first order above holds inside each device)
+  // with several devices the list groups by device, those with something
+  // wrong first (a stable sort: the order above holds inside each device)
   const multiDev = new Set(list.map(f => f.device || f.exporter)).size > 1;
-  if (multiDev) list.sort((a, b) => String(a.device || a.exporter).localeCompare(String(b.device || b.exporter)));
+  const devOf = f => String(f.device || f.exporter), wrong = new Set(list.filter(f => devKind(f) === 'warn').map(devOf));
+  if (multiDev) list.sort((a, b) => (wrong.has(devOf(b)) - wrong.has(devOf(a))) || devOf(a).localeCompare(devOf(b)));
   if (!list.length) {
     // local capture has no device interfaces or counters to compare with
     const src = await api('sources').catch(() => ({}));
@@ -3112,8 +3330,9 @@ views.ifaces = async (el) => {
   // interfaces, merged (one line in, one out: the sum of the selection) or
   // separate (one line for each interface). Separate lines are drawn for
   // up to SPLIT_MAX interfaces; the merged line is always the sum of them.
-  const SPLIT_MAX = 20;
-  const showScope = list.length > 1 && incl.length > 0;
+  // up to SCOPE_MAX can be added up: the server takes no longer list
+  const SPLIT_MAX = 20, SCOPE_MAX = 256, tooMany = incl.length > SCOPE_MAX;
+  const showScope = list.length > 1 && incl.length > 0 && !tooMany;
   const canSplit = incl.length > 1 && incl.length <= SPLIT_MAX;
   const split = !!state.ifsplit && canSplit;
   let scopeData = null;
@@ -3152,15 +3371,8 @@ views.ifaces = async (el) => {
   const name = `${ifName(sel)} · ${sel.device || sel.exporter}`;
   const r = rc.recon || {}, ctr = !!r.has_counters;
   const leg = withCtr => `<div class="legend"><span><i style="background:${IF_IN}"></i>${t('if.in')}</span><span><i style="background:${IF_OUT}"></i>${t('if.out')}</span>${withCtr ? `<span><i class="line dash" style="border-top:2px dashed var(--ink-2);background:none"></i>${t('if.counter')}</span>` : ''}</div>`;
-  el.innerHTML = `<div class="grid" style="margin-bottom:16px"><div class="panel c12"><div class="ph"><h2>${t({'': 'ov.bw_all', inbound: 'ov.bw_in', outbound: 'ov.bw_out'}[ifod])}</h2><span class="sub">${ifod ? esc(name) : oLines.length ? esc(baseText(ov, 'sub')) : ''}</span>
-      <div class="seg" role="group" style="margin-inline-start:auto">${[['', 'ov.dir_total'], ['inbound', 'if.in'], ['outbound', 'if.out']].map(([k, l]) => `<button data-ifod="${k}" aria-pressed="${ifod === k}">${t(l)}</button>`).join('')}</div></div>
-      <div class="chart" id="ifTot" style="height:250px" aria-label="${esc(t('ov.bw_title'))}"></div>
-      <div class="legend">${oAreas.map((a, i) => `<span><i style="background:${a.color}"></i>${os.names[i] === '__other__' ? esc(a.name) : V('app', os.names[i], a.name)}</span>`).join('')}</div></div></div>
-    <div class="grid" style="margin-bottom:16px">
-    ${panel('c12', `${esc(name)} · ${t('ch.bps')}`, sel.peer ? esc(t('if.peer_note')) : '', `<div class="chart" id="ifB" style="height:270px" aria-label="${esc(t('ch.bps'))}"></div>${leg(ctr)}`)}
-    ${panel('c12', `${esc(name)} · ${t('ch.pps')}`, '', `<div class="chart" id="ifP" style="height:270px" aria-label="${esc(t('ch.pps'))}"></div>${leg(false)}`)}</div>
-    <div class="grid">
-    ${panel('c4', t('if.title'), t('if.sub'), `<div class="iflist">${list.map((f, i) => {
+  el.innerHTML = `<div class="grid ifgrid">
+    ${panel('c4', t('if.title'), (d.ifaces || []).length < d.total ? t('if.list_more', {n: nf(d.ifaces.length), total: nf(d.total)}) : t('if.sub'), `${list.length > 12 ? `<input type="search" id="ifFind" class="iffind" value="${esc(state.iffind || '')}" placeholder="${esc(t('bill.search'))}" aria-label="${esc(t('bill.search'))}">` : ''}<div class="iflist" tabindex="0" role="group" aria-label="${esc(t('if.title'))}">${list.map((f, i) => {
       const k = devKind(f), cur = f.exporter === state.ifc.exporter && f.ifindex === state.ifc.ifindex, id = esc(f.exporter + '/' + f.ifindex);
       const head = f.peer && !list[i - 1]?.peer ? `<div class="ifpeers">${esc(t('if.peers'))}</div>` : '';
       const devHead = multiDev && (i === 0 || (list[i - 1].device || list[i - 1].exporter) !== (f.device || f.exporter)) ? `<div class="ifdev">${esc(f.device || f.exporter)}</div>` : '';
@@ -3168,10 +3380,12 @@ views.ifaces = async (el) => {
         ${f.peer && !f.default || !adm() ? '' : `<button class="ifstar ${f.default ? 'on' : ''}" data-star="${id}" title="${esc(t(f.default ? 'if.is_default' : 'if.set_default'))}" aria-label="${esc(t('if.set_default'))}">${f.default ? '★' : '☆'}</button>`}${admOnly(`<button class="ifedit" data-edit="${id}" title="${esc(t('if.rename'))}" aria-label="${esc(t('if.rename'))}">✎</button>`)}</div>
         ${admOnly(`<form class="ifform" data-form="${id}" hidden><input name="name" value="${esc(f.name || '')}" placeholder="${esc(t('if.name_ph'))}"><input name="tag" value="${esc(f.tag || '')}" placeholder="${esc(t('if.tag_ph'))}"><button class="btn primary" type="submit">${t('if.save')}</button><button class="btn" type="button" data-cancel>${t('nm.cancel')}</button></form>`)}`;
     }).join('')}</div>`)}
-    <div class="panel c8" id="recon"></div></div>
-    ${showScope || excl.size ? `<div class="grid" style="margin-top:16px">
-    ${panel('c12', t('if.scope_title'), t('if.scope_sel', {x: incl.length, y: list.length}), incl.length ? `
-      <div class="seg" role="group" style="margin-bottom:10px">${[['0', 'if.merged'], ['1', 'if.split']].map(([k, l]) => `<button data-ifsplit="${k}" aria-pressed="${(k === '1') === split}"${k === '1' && !canSplit ? ' disabled' : ''}>${t(l)}</button>`).join('')}</div>
+    <div class="c8 ifmain"><div class="panel" id="recon"></div>
+    ${panel('', `${esc(name)} · ${t('ch.bps')}`, esc(sel.peer ? t('if.peer_note') : sel.counted_on ? t('if.counted_on', {x: sel.counted_on.join(', ')}) : ''), `<div class="chart" id="ifB" style="height:230px" aria-label="${esc(t('ch.bps'))}"></div>${leg(ctr)}`)}
+    ${panel('', `${esc(name)} · ${t('ch.pps')}`, '', `<div class="chart" id="ifP" style="height:230px" aria-label="${esc(t('ch.pps'))}"></div>${leg(false)}`)}</div></div>
+    ${showScope || tooMany || excl.size ? `<div class="grid" style="margin-top:16px">
+    ${panel('c12', t('if.scope_title'), t('if.scope_sel', {x: incl.length, y: list.length}), tooMany ? `<div class="empty">${esc(t('if.scope_many', {n: SCOPE_MAX, solo: t('if.scope_solo')}))}</div><div class="scopebar"><span class="scopebtns"><button class="btn sm" data-scope-solo>${t('if.scope_solo')}</button></span></div>` : incl.length ? `
+      <div class="seg" role="group" style="margin-bottom:10px;width:fit-content">${[['0', 'if.merged'], ['1', 'if.split']].map(([k, l]) => `<button data-ifsplit="${k}" aria-pressed="${(k === '1') === split}"${k === '1' && !canSplit ? ' disabled' : ''}>${t(l)}</button>`).join('')}</div>
       ${state.ifsplit && incl.length > SPLIT_MAX ? `<p class="muted" style="font-size:var(--fs-4);margin:0 0 8px">${esc(t('if.split_many', {n: SPLIT_MAX}))}</p>` : ''}
       ${split ? `<div class="sub" style="margin:0 0 4px"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${IF_IN};margin-inline-end:6px"></i>${esc(t('if.in'))}</div>
         <div class="chart" id="ifLoadIn" style="height:230px" aria-label="${esc(t('if.in'))}"></div>
@@ -3181,7 +3395,11 @@ views.ifaces = async (el) => {
       : `<div class="chart" id="ifLoad" style="height:250px" aria-label="${esc(t('if.scope_title'))}"></div>${leg(false)}`}
       <div class="scopebar"><span class="muted">${scopeData?.sov ? `${fmtBytes(scopeData.sov.totals.wire)} · ${nf(scopeData.sov.totals.pkts)} ${t('col.pkts')} · ${nf(scopeData.sov.totals.flows)} ${t('col.flows')}` : ''}</span><span class="scopebtns">${excl.size ? `<button class="btn sm" data-scope-solo>${t('if.scope_solo')}</button> <button class="btn sm" data-scope-all>${t('if.scope_all')}</button>` : `<button class="btn sm" data-scope-solo>${t('if.scope_solo')}</button>`}</span></div>` : `<div class="empty">${esc(t('empty.nodata'))}</div><div class="scopebar"><span class="scopebtns"><button class="btn sm" data-scope-all>${t('if.scope_all')}</button></span></div>`)}
     ${excl.size && incl.length ? panel('c6', t('dim.app'), '', topTable(scopeData?.tapps?.rows, k => esc(appLabel(k)))) + panel('c6', t('dim.client'), '', topTable(scopeData?.tcli?.rows, k => ipCell(k, 'client'))) : ''}
-    </div>` : ''}`;
+    </div>` : ''}
+    <div class="grid" style="margin-top:16px"><div class="panel c12"><div class="ph"><h2>${t({'': 'ov.bw_all', inbound: 'ov.bw_in', outbound: 'ov.bw_out'}[ifod])}</h2><span class="sub">${ifod ? esc(name) : oLines.length ? esc(baseText(ov, 'sub')) : ''}</span>
+      <div class="seg" role="group" style="margin-inline-start:auto">${[['', 'ov.dir_total'], ['inbound', 'if.in'], ['outbound', 'if.out']].map(([k, l]) => `<button data-ifod="${k}" aria-pressed="${ifod === k}">${t(l)}</button>`).join('')}</div></div>
+      <div class="chart" id="ifTot" style="height:250px" aria-label="${esc(t('ov.bw_title'))}"></div>
+      <div class="legend">${oAreas.map((a, i) => `<span><i style="background:${a.color}"></i>${os.names[i] === '__other__' ? esc(a.name) : V('app', os.names[i], a.name)}</span>`).join('')}</div></div></div>`;
   // the device counters as dashed lines over the flow estimate: each counter
   // interval holds until the next one
   const onTimes = (times, vals) => { let j = -1; return times.map(x => { while (j + 1 < r.times.length && r.times[j + 1] <= x) j++; return j < 0 || vals == null ? null : vals[j]; }); };
@@ -3192,6 +3410,20 @@ views.ifaces = async (el) => {
     empty: ifod ? esc(t('ov.dir_empty', {if: ifName(sel), d: t(ifod === 'inbound' ? 'if.in' : 'if.out')})) : ''});
   tsChart($('#ifB'), {times: ri.times, settledTo: ri.settled_to, dataFrom: ri.data_from, lines: lb});
   tsChart($('#ifP'), {times: pi.times, settledTo: pi.settled_to, dataFrom: pi.data_from, fmtY: fmtAxisBps, fmtV: fmtPps, lines: [{name: t('if.in'), color: IF_IN, data: pick(pi), fill: true}, {name: t('if.out'), color: IF_OUT, data: pick(po), fill: true}]});
+  const find = $('#ifFind'), box = el.querySelector('.iflist');
+  if (find) (find.oninput = () => {
+    state.iffind = find.value;
+    const q = find.value.trim().toLowerCase();
+    let head = null, any = false;
+    for (const x of box.children) {
+      if (x.matches('.ifdev,.ifpeers')) { if (head) head.hidden = !any; head = x; any = false; }
+      else if (x.matches('.ifrow')) { x.hidden = q !== '' && !(x.innerText || x.textContent).toLowerCase().includes(q) && !x.querySelector('[data-pick]').dataset.pick.includes(q); any ||= !x.hidden; }
+    }
+    if (head) head.hidden = !any;
+  })();
+  // the page is drawn anew at each choice; the list stays where it was
+  box.scrollTop = state.ifscroll || 0;
+  box.onscroll = () => { state.ifscroll = box.scrollTop; };
   el.querySelectorAll('[data-ifod]').forEach(b => b.onclick = () => { state.ifod = b.dataset.ifod; render(); });
   el.querySelectorAll('.iflist button[data-e]').forEach(b => b.onclick = () => { state.ifc = {exporter: b.dataset.e, ifindex: +b.dataset.i}; render(); });
   // name, tag and default: written to the names (iface line) at once
@@ -3237,10 +3469,17 @@ views.ifaces = async (el) => {
   const vk = [vin, vout].some(v => v.kind === 'warn') ? 'warn' : [vin, vout].some(v => v.kind === 'noflow') ? 'noflow' : [vin, vout].every(v => v.kind === 'none') ? 'none' : '';
   $('#recon').innerHTML = `<div class="ph"><div><div class="sub">${esc(name)} · ${t('if.flow')} / ${t('if.counter')}</div>
       <div style="font-size:var(--fs-11);font-weight:650"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${IF_IN};margin-inline-end:6px;vertical-align:middle"></i>${t('if.in')}</span> ${head(vin)} · <span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${IF_OUT};margin-inline-end:6px;vertical-align:middle"></i>${t('if.out')}</span> ${head(vout)}</div></div></div>
-    <div class="verdict ${vk}"><b>${t('if.in')}</b>: ${vin.text}<br><b>${t('if.out')}</b>: ${vout.text}</div>`;
+    <div class="verdict ${vk}"><b>${t('if.in')}</b>: ${vin.text}<br><b>${t('if.out')}</b>: ${vout.text}</div>
+    ${!ctr && adm() ? `<div style="margin-top:12px"><button class="btn" id="ifSnmp">${esc(t('if.snmp_btn'))}</button></div>` : ''}`;
+  if ($('#ifSnmp')) $('#ifSnmp').onclick = () => snmpOf(sel.exporter, sel.device);
 };
 
 // ------------------------------------------------------ 95th percentile
+// snmpOf opens the form for how a device is read over SNMP
+const snmpOf = async (exporter, name) => {
+  const d = await api('sources').catch(() => ({}));
+  window.T66.snmpForm(exporter, name, (d.snmp || []).find(x => x.exporter === exporter), () => render());
+};
 views.sources = async (el) => {
   const d = await api('sources');
   const blocked = d.blocked || [];
@@ -3248,10 +3487,11 @@ views.sources = async (el) => {
   const ifd = await loadIfaces().catch(() => ({})), sampledIf = new Map();
   (ifd.ifaces || []).filter(f => !f.peer && (f.in_wire || f.out_wire)).forEach(f => { if (!sampledIf.has(f.exporter)) sampledIf.set(f.exporter, []); sampledIf.get(f.exporter).push(ifName(f)); });
   const obsLine = s => { const l = sampledIf.get(s.exporter), dir = s.dir_field ? t('src.dir_' + s.dir_field) : ''; return l || dir ? `<br><span class="muted" style="font-size:var(--fs-3)">${l ? esc(t('src.sampled_if', {v: l.join(', ')})) : ''}${l && dir ? ' · ' : ''}${esc(dir)}</span>` : ''; };
+  const twiceLine = s => s.twice?.length ? `<br><span class="muted" style="font-size:var(--fs-3)">${esc(t('src.twice', {v: s.twice.slice(0, 6).join(', ') + (s.twice.length > 6 ? ' …' : '')}))}</span>` : '';
   const issueText = (code, s) => t('issue.' + code, {a: s.exporter, n: nf(s.pending), p: nf(code === 'agent_drops' ? s.drop_pct : code === 'loss' ? (s.transit_pct ?? s.lost_pct) : s.lost_pct, 1) + '%', s: shiftText(s.clock_skew_ns || 0), m: nf(s.no_address || 0)});
   const rows = srcs.map(s => {
     const kind = s.status;
-    return `<tr class="${s.issues?.length ? 'has-fix' : ''}"><td class="devcell">${s.name ? esc(s.name) + ' ' : ''}<span class="muted" style="font-size:var(--fs-4)">${esc(s.exporter)}${s.domain ? ' / ' + s.domain : ''}</span>${obsLine(s)}</td>
+    return `<tr class="${s.issues?.length ? 'has-fix' : ''}"><td class="devcell">${s.name ? esc(s.name) + ' ' : ''}<span class="muted" style="font-size:var(--fs-4)">${esc(s.exporter)}${s.domain ? ' / ' + s.domain : ''}</span>${obsLine(s)}${twiceLine(s)}</td>
       <td class="nw">${esc(s.proto)}</td><td class="num">${nf(s.rec_per_sec, 1)}</td>
       <td class="nw">${s.sampling ? esc(s.sampling) : (s.sampling_state === 'waiting' ? '<span class="muted">?</span>' : '1:1')}${s.effective ? ` <span class="muted">(${esc(t('src.effective', {v: '1:' + nf(s.effective)}))})</span>` : ''}${s.wait_step ? `<br><span class="muted" style="font-size:var(--fs-3)">${esc(t('src.wait_' + s.wait_step))}${s.first_seen ? ' · ' + esc(t('wait.elapsed', {m: Math.max(1, Math.floor((Date.now() - Date.parse(s.first_seen)) / 60000))})) : ''}</span>` : ''}</td>
       <td class="num">${nf(s.lost_pct, 2)}%</td><td class="nw muted">${s.last_seen ? ago(Date.parse(s.last_seen)) : ''}</td>
@@ -3263,7 +3503,7 @@ views.sources = async (el) => {
   }).join('');
   const lis = (d.listeners || []).map(l => `<span class="tag">UDP ${esc(l.addr)} · ${esc(l.proto)} · ${nf(l.packets)}</span>`).join(' ');
   const caps = (d.captures || []).map(c => `<span class="tag">${esc(c.iface)} · ${esc(c.method)} · ${nf(c.packets)}${c.error ? ' · ' + esc(c.error) : ''}</span>`).join(' ');
-  const snmp = (d.snmp || []).map(x => `<span class="tag" title="${esc(x.error || '')}">${esc(x.name ? x.name + " " + x.exporter : x.exporter)} · ${x.ok
+  const snmp = (d.snmp || []).map(x => `<span class="tag" title="${esc(x.error || '')}"${adm() && licensed() ? ` role="button" tabindex="0" style="cursor:pointer" data-snmp="${esc(x.exporter)}" data-name="${esc(x.name || '')}"` : ''}>${esc(x.name ? x.name + " " + x.exporter : x.exporter)} · ${x.ok
     ? '<span style="color:var(--good)">✔</span> ' + esc(t('src.snmp_ok', {n: nf(x.interfaces)}))
     : '<span style="color:var(--crit)">✖</span> ' + esc(t('src.snmp_fail'))}</span>`).join(' ');
   el.innerHTML = `${setTabs('sources')}<div class="grid">
@@ -3281,6 +3521,10 @@ views.sources = async (el) => {
       <p class="muted" style="font-size:var(--fs-4);margin:10px 0 0">${esc(t('blk.firewall'))}</p>`) : '')}
   </div>`;
   if (adm()) {
+  el.querySelectorAll('[data-snmp]').forEach(b => {
+    b.onclick = () => snmpOf(b.dataset.snmp, b.dataset.name);
+    b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.click(); } };
+  });
   const reblock = async (method, path, okMsg) => {
     const res = await fetch(path, {method});
     const j = await res.json().catch(() => ({}));
@@ -3321,7 +3565,7 @@ views.geodb = async (el) => {
     ['MaxMind GeoLite2', 'geo.f_maxmind', 'GeoLite2 EULA', 'https://www.maxmind.com/en/geolite2/signup'],
     ['IPinfo Lite', 'geo.f_ipinfo', 'CC BY-SA 4.0', 'https://ipinfo.io/lite'],
     ['IPtoASN', 'geo.f_iptoasn', 'PDDL 1.0', 'https://iptoasn.com']];
-  const freeRows = FREE.map(([n, k, lic, url]) => `<tr><td class="nw"><a href="${url}" target="_blank" rel="noopener">${n}</a></td><td>${esc(t(k))}</td><td class="nw muted">${lic}</td></tr>`).join('');
+  const freeRows = FREE.map(([n, k, lic, url]) => `<tr><td class="nw"><a class="lnk" href="${url}" target="_blank" rel="noopener">${n}</a></td><td>${esc(t(k))}</td><td class="nw muted">${lic}</td></tr>`).join('');
   el.innerHTML = `${setTabs('geodb')}<div class="grid" id="thrPanels" style="margin-bottom:14px"></div><div class="grid">
     ${panel('c12', t('geo.title'), t('geo.sub'), `<table><tr><th>${t('geo.col_holds')}</th><th>${t('geo.col_db')}</th><th>${t('geo.col_built')}</th><th>${t('geo.col_use')}</th><th><span class="vh">#</span></th></tr>${geoRows}</table>
       ${admOnly(`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px"><button class="primary" id="geoDbip">${t('geo.update')}</button><label class="btn" style="cursor:pointer">${t('geo.upload')}<input type="file" id="geoFile" accept=".mmdb,.tsv,.gz,.txt,.csv" hidden></label><span id="geoMsg" class="muted" style="font-size:var(--fs-5)"></span></div>`)}
@@ -3369,7 +3613,7 @@ views.geodb = async (el) => {
 const SET_TABS = [['sources', 'nav.sources'], ['account', 'nav.account'], ['tokens', 'acct.tok_title'], ['auth', 'nav.auth'], ['geodb', 'nav.geodb'], ['ssl', 'nav.ssl'], ['license', 'nav.license']];
 const SET_VIEWS = new Set(['sources', 'account', 'tokens', 'auth', 'geodb', 'ssl', 'license']);
 const setTabs = cur => {
-  const tabs = SET_TABS.filter(([v]) => (v === 'account' || v === 'license' || !(inSB() || offlineMode)) && !(v === 'license' && whiteHidden()) && (v !== 'auth' || authAvail) && (v !== 'tokens' || !!(me && me.admin && !me.fixed && !me.must_change)) && (v !== 'ssl' || !!(me && me.admin)));
+  const tabs = SET_TABS.filter(([v]) => (v === 'account' || !T66Nav.phone()) && (v === 'account' || v === 'license' || !(inSB() || offlineMode)) && !(v === 'license' && whiteHidden()) && (v !== 'auth' || authAvail) && (v !== 'tokens' || !!(me && me.admin && !me.fixed && !me.must_change)) && (v !== 'ssl' || !!(me && me.admin)));
   return `<div class="seg settabs" role="tablist">${tabs.map(([v, k]) =>
     `<button role="tab" data-settab="${v}" aria-selected="${cur === v}">${esc(t(k))}</button>`).join('')}</div>`;
 };
@@ -3383,7 +3627,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-sett
 // when /api/brand is not there), and shown only with a licence that
 // grants it.
 async function brandPanel(el) {
-  const d = await fetch('/api/brand').then(r => r.ok ? r.json() : null).catch(() => null);
+  const d = me?.pro ? await fetch('/api/brand').then(r => r.ok ? r.json() : null).catch(() => null) : null;
   if (!el.isConnected) return;
   if (!d || !d.available) { el.remove(); return; }
   const q = sel => el.querySelector(sel), c = d.config || {}, dis = d.registered ? '' : ' disabled';
@@ -3403,7 +3647,7 @@ async function brandPanel(el) {
     if (!r.ok) { m.className = 'slmsg bad'; m.textContent = j.code === 'not_registered' ? t('wl.locked') : j.message || failText(r, j); return; }
     await loadStatus();
     const v = Date.now(), dk = isDarkTheme() ? 1 : 0;
-    document.querySelectorAll('img.logo').forEach(i => { i.src = `logo.svg?dark=${dk}&v=${v}`; });
+    document.querySelectorAll('img.logo').forEach(i => { i.src = `logo.svg?dark=${i.closest('aside') ? 1 : dk}&v=${v}`; });
     if ($('#logoPrev')) $('#logoPrev').src = 'logo.svg?v=' + v;
     await brandPanel(el);
     const m2 = el.querySelector('#wlMsg'); if (m2) { m2.className = 'slmsg ok'; m2.textContent = t('acct.saved'); }
@@ -3525,17 +3769,38 @@ views.ssl = async (el) => {
   };
 };
 
+// what each edition holds, as in the README, for who has less than the most
+function editionsPanel() {
+  const mine = lic?.registered ? String(lic.tier || 'standard').toLowerCase() : 'free', all = ['free', 'standard', 'enterprise', 'msp'];
+  if (mine === 'msp' || !all.includes(mine)) return '';
+  const y = '✓', n = '–', u = t('lic.ed_unlimited'), c = t('lic.ed_clean');
+  const std = [n, y, y, y], ent = [n, n, y, y], msp = [n, n, n, y];
+  const rows = [[y, y, y, y], ['3', '10', u, u], [t('lic.ed_mark'), c, c, c], [t('lic.ed_eval'), y, y, y], std, std, ent, ent, ent, ent, ent, msp, msp, msp];
+  const mail = 'route66traffic66@gmail.com', id = lic?.installation_id || '';
+  const link = `<a class="lnk" href="mailto:${mail}?subject=${encodeURIComponent('traffic66 licence')}&body=${encodeURIComponent(t('lic.id', {id}))}">${mail}</a>`;
+  return panel('c12', t('lic.ed_title'), '', `<div class="tablewrap"><table class="edtab"><thead><tr><th></th>${all.map(k => `<th class="${k === mine ? 'on' : ''}">${esc(t('lic.ed_' + k))}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map((r, i) => `<tr><td>${esc(t('lic.ed_' + (i + 1)))}</td>${r.map((v, k) => `<td class="${all[k] === mine ? 'on' : ''}${v === y ? ' yes' : v === n ? ' no' : ''}" data-l="${esc(t('lic.ed_' + all[k]))}">${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <p style="margin:12px 0 0;font-size:var(--fs-5)">${esc(t('lic.ed_buy', {mail: '\u0000'})).replace('\u0000', link)}</p>`);
+}
+
+// what is wrong with the licence that is installed; '' when it is in
+// force, or there is none
+const licProblem = () => !lic || lic.registered ? '' : lic.kind === 'expired' ? t('lic.exp', {c: lic.customer, d: lic.expires})
+  : lic.refused ? t('lic.err.' + lic.refused.slice(8), {d: lic.expires || '', e: lic.reason}) : '';
+
 views.license = async (el) => {
   if (whiteHidden()) { go('overview'); return; }
   el.innerHTML = `${setTabs('license')}<div class="grid">
     ${admOnly(panel('c12', t('lic.install'), t('lic.install_sub'), `<div class="licbox">
+      ${licProblem() ? `<div class="verdict warn" role="alert" style="margin:0 0 10px">${esc(licProblem())}</div>` : ''}
       ${lic?.registered ? `<p style="margin:0 0 4px"><b>${esc(t('lic.who'))}: ${esc(lic.customer || '—')}</b> <span class="tag">${esc(licenseeText(lic))}</span>${lic.tier ? ` <span class="tag">${esc(lic.tier)}</span>` : ''}</p>` : ''}
       <p class="muted" style="margin:0 0 8px;font-size:var(--fs-5)">${esc(t('lic.id', {id: lic?.installation_id || '—'}))}</p>
-      <textarea class="inv" id="licText" spellcheck="false" placeholder="${esc(t('lic.paste'))}"></textarea>
+      <textarea class="inv" id="licPaste" spellcheck="false" placeholder="${esc(t('lic.paste'))}"></textarea>
       <div style="display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap">
         <label class="btn" style="cursor:pointer"><input type="file" id="licFile" accept=".json,application/json" hidden>${t('lic.choose')}</label>
         <button class="primary" id="licSave">${t('lic.install_btn')}</button>
         <span id="licMsg" style="font-size:var(--fs-5)"></span></div></div>`))}
+    ${editionsPanel()}
     ${panel('c12', t('logo.title'), t('logo.sub'), `<div class="logoprev"><img id="logoPrev" src="logo.svg?v=${Date.now()}" alt="logo">
       <div style="display:grid;gap:8px">${paid() ? '' : `<span class="muted" style="font-size:var(--fs-5)">${esc(t('logo.locked'))}</span>`}${paid() ? admOnly(`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><label class="primary" style="cursor:pointer;display:inline-block;padding:6px 14px;border-radius:6px;background:var(--accent-fill);color:var(--on-accent);font-weight:600">${t('logo.upload')}<input type="file" id="logoFile" accept=".png,.svg,.jpg,.jpeg,.webp,.gif,image/*" hidden></label><button class="btn" id="logoReset">${t('logo.reset')}</button></div>`) : ''}
       ${paid() ? admOnly(`<span class="muted" style="font-size:var(--fs-4)">${t('logo.hint')}</span>`) : ''}<span id="logoMsg" style="font-size:var(--fs-5)"></span></div></div>`)}
@@ -3546,24 +3811,24 @@ views.license = async (el) => {
     const licMsg = (ok, text) => { const m = $('#licMsg'); m.style.color = ok ? 'var(--good)' : 'var(--crit)'; m.textContent = text; };
     $('#licFile').onchange = async e => {
       const f = e.target.files[0];
-      if (f) $('#licText').value = await f.text();
+      if (f) $('#licPaste').value = await f.text();
       e.target.value = '';
     };
     $('#licSave').onclick = async () => {
-      const text = $('#licText').value.trim();
+      const text = $('#licPaste').value.trim();
       if (!text) { licMsg(false, t('lic.paste')); return; }
       const res = await fetch('/api/license', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text})});
       const j = await res.json().catch(() => ({}));
       if (!res.ok) { licMsg(false, failText(res, j)); return; }
       licMsg(true, t('src.saved'));
-      $('#licText').value = '';
+      $('#licPaste').value = '';
       loadStatus(); // the badge, the footer and the watermark all follow from it
     };
   }
   if (adm()) {
   const logoDone = (ok, text) => {
     const m = $('#logoMsg'); m.style.color = ok ? 'var(--good)' : 'var(--crit)'; m.textContent = text;
-    if (ok) { const v = Date.now(), dk = isDarkTheme() ? 1 : 0; $('#logoPrev').src = 'logo.svg?v=' + v; document.querySelectorAll('img.logo').forEach(i => i.src = `logo.svg?dark=${dk}&v=${v}`); }
+    if (ok) { const v = Date.now(), dk = isDarkTheme() ? 1 : 0; $('#logoPrev').src = 'logo.svg?v=' + v; document.querySelectorAll('img.logo').forEach(i => i.src = `logo.svg?dark=${i.closest('aside') ? 1 : dk}&v=${v}`); }
   };
   if ($('#logoFile')) $('#logoFile').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
@@ -3579,8 +3844,8 @@ views.license = async (el) => {
 };
 // Integrations has tabs for what traffic66 hands to other systems
 // (syslog, embedded charts, read-only accounts), the traffic limits and
-// the traffic alerts.
-views.tokens = el => views.account(el);
+// the alerts.
+views.tokens = el => licensed() ? views.account(el) : void (el.innerHTML = `${setTabs('tokens')}<div class="grid"><div class="panel c12">${paywall(t('acct.tok_title'), t('acct.tok_sub'), 'pay.note_std')}</div></div>`);
 views.integrations = async (el) => {
   const ITABS = [['syslog', 'sl.title'], ...(adm() ? [['embed', 'emb.title'], ['ro', 'ro.title']] : []), ['limits', 'lm.title'], ...(adm() ? [['notify', 'nt.title'], ['report', 'rp.title']] : [])];
   const tab = ITABS.some(([v]) => v === state.it) ? state.it : 'syslog';
@@ -3591,7 +3856,7 @@ views.integrations = async (el) => {
     el.innerHTML = `${tabs}<div class="grid"><div class="panel c12" id="wlPanel"></div></div>`;
     bindItTabs(el);
     if (!paid()) {
-      $('#wlPanel').innerHTML = `<div class="paywall"><h2>${esc(t(tk))}</h2><p>${esc(t(sk))}</p><p class="muted">${esc(t('pay.note'))}</p><a class="btn primary" href="#v=license">${esc(t('pay.btn'))}</a></div>`;
+      $('#wlPanel').innerHTML = paywall(t(tk), t(sk));
       return;
     }
     const box = $('#wlPanel'), grid = box.parentElement;
@@ -3608,138 +3873,16 @@ views.integrations = async (el) => {
   await (tab === 'syslog' ? syslogPanel : tab === 'embed' ? embedPanel : roPanel)(box);
   if (!box.isConnected && grid.isConnected) {
     const [tk, sk] = {syslog: ['sl.title', 'sl.sub'], embed: ['emb.title', 'emb.sub'], ro: ['ro.title', 'ro.sub']}[tab];
-    grid.innerHTML = `<div class="panel c12"><div class="paywall"><h2>${esc(t(tk))}</h2><p>${esc(t(sk))}</p><p class="muted">${esc(t('pay.note'))}</p><a class="btn primary" href="#v=license">${esc(t('pay.btn'))}</a></div></div>`;
+    grid.innerHTML = `<div class="panel c12">${paywall(t(tk), t(sk), tab === 'ro' ? 'pay.note_msp' : 'pay.note')}</div>`;
   }
 };
 function bindItTabs(el) {
   el.querySelectorAll('[data-ittab]').forEach(b => b.onclick = () => { state.it = b.dataset.ittab; render(); });
 }
-views.names = async (el, tabsHtml) => {
-  const tabs = tabsHtml ?? billTabs();
-  if (!paid()) { el.innerHTML = tabs; const d = document.createElement('div'); el.appendChild(d); return paidPage(d, 'names'); }
-  const inv = await api('inventory').catch(() => ({text: ''}));
-  el.innerHTML = `${tabs}<div class="grid">
-    ${panel('c12', t('src.names'), t('src.names_sub'), `${admOnly(`<div class="nmform" id="nmForm">
-        <select id="nmK" aria-label="${esc(t('nm.type'))}">${NM_KINDS.filter(k => k !== 'pool').map(k => `<option value="${k}">${t('nm.k_' + k)}</option>`).join('')}</select>
-        <input id="nmA" aria-label="${esc(t('nm.address'))}" autocomplete="off" spellcheck="false"><input id="nmI" aria-label="${esc(t('nm.ifindex'))}" autocomplete="off" inputmode="numeric" placeholder="${esc(t('nm.ifindex'))}" hidden>
-        <input id="nmN" aria-label="${esc(t('nm.name'))}" autocomplete="off" spellcheck="false"><select id="nmC" aria-label="${esc(t('nm.community'))}" hidden></select>
-        <button class="primary" id="nmAdd">${t('nm.add')}</button><button class="btn" id="nmCancel" hidden>${t('nm.cancel')}</button></div>
-      <div id="nmMsg" style="font-size:var(--fs-5);min-height:1.2em;margin:4px 0 6px"></div>`)}
-      <table class="nmtab" id="nmTab"></table>
-      <details class="nmadv"><summary>${t('nm.advanced')}</summary><div class="helpbox">${esc(t('src.names_help'))}<pre>host   192.168.3.28    ${esc(t('src.ex_host'))}
-net    192.168.3.0/24  ${esc(t('src.ex_net'))}
-device 192.168.1.1     ${esc(t('src.ex_device'))}
-iface  192.168.1.1 3   ${esc(t('src.ex_iface'))}
-snmp   192.168.1.1     public
-product Shop           vip=203.0.113.10,203.0.113.11
-product Public web     vip=203.0.113.5 billing=95 commit=300Mbps price=3000/Mbps
-pool All services      members=Shop,Public_web billing=volume included=1TB price=10/GB
-currency ¥</pre></div><textarea class="inv" id="inv" spellcheck="false" ${adm() ? '' : 'readonly'}>${esc(inv.text || '')}</textarea>
-      ${admOnly(`<div style="display:flex;gap:10px;align-items:center;margin-top:8px"><button class="primary" id="invSave">${t('src.save')}</button><span id="invMsg" class="muted" style="font-size:var(--fs-5)"></span></div>`)}</details>`)}
-  </div>`;
-  if (adm()) {
-    $('#invSave').onclick = async () => {
-      const res = await fetch('/api/inventory', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text: $('#inv').value})});
-      const j = await res.json().catch(() => ({}));
-      $('#invMsg').textContent = res.ok ? t('src.saved') : (failText(res, j));
-      $('#invMsg').style.color = res.ok ? 'var(--good)' : 'var(--crit)';
-      if (res.ok) { loadStatus(); namesForm(); }
-    };
-  }
-  namesForm();
+views.names = async (el) => {
+  if (!paid()) return paidPage(el, 'names');
+  await window.T66.ledgerPage(el);
 };
-
-// Names: the inventory as a form and a table. Each row is one line of the
-// inventory text; comments and other lines are kept as they are.
-const NM_KINDS = ['host', 'net', 'device', 'iface', 'snmp', 'product', 'pool'];
-function nmParse(text) {
-  return text.split('\n').map((line, i) => {
-    const f = line.trim().split(/\s+/), k = (f[0] || '').toLowerCase();
-    if (!NM_KINDS.includes(k)) return null;
-    if (k === 'product' || k === 'pool') {
-      const vi = f.findIndex(w => w.startsWith(k === 'product' ? 'vip=' : 'members='));
-      if (vi < 1) return null;
-      // the pricing fields after vip=/members= ride along untouched:
-      // editing the addresses must not silently unprice the line
-      return {i, k, a: f.slice(1, vi).join(' '), x: '', n: f[vi].slice(k === 'product' ? 4 : 8), c: '', extra: f.slice(vi + 1).join(' ')};
-    }
-    let words = f.slice(k === 'iface' ? 3 : 2), c = '';
-    if (k === 'net') words = words.filter(w => { const m = /^country=(\w\w)$/i.exec(w); if (m) c = m[1].toUpperCase(); return !m; });
-    return {i, k, a: f[1] || '', x: k === 'iface' ? (f[2] || '') : '', n: words.join(' '), c};
-  }).filter(Boolean);
-}
-const nmLine = r => r.k === 'product' || r.k === 'pool' ? `${r.k} ${r.a} ${r.k === 'product' ? 'vip' : 'members'}=${r.n.replace(/[，、;；\s]+/g, ',').replace(/,+/g, ',').replace(/^,|,$/g, '')}${r.extra ? ' ' + r.extra : ''}` : [r.k, r.a, r.k === 'iface' ? r.x : '', r.n, r.k === 'net' && r.c ? 'country=' + r.c : ''].filter(Boolean).join(' ');
-function namesForm() {
-  const tab = $('#nmTab'); if (!tab) return;
-  let editing = null;
-  const form = !!$('#nmForm');
-  const rows = nmParse($('#inv').value);
-  const sync = () => {
-    const k = $('#nmK').value;
-    $('#nmI').hidden = k !== 'iface';
-    $('#nmA').placeholder = t(k === 'net' ? 'nm.ph_net' : k === 'product' ? 'nm.ph_group' : 'nm.ph_addr');
-    $('#nmN').placeholder = t(k === 'snmp' ? 'nm.community' : k === 'product' ? 'nm.ph_vips' : 'nm.name');
-    $('#nmA').setAttribute('aria-label', t(k === 'product' ? 'nm.group_name' : 'nm.address'));
-    $('#nmN').setAttribute('aria-label', t(k === 'product' ? 'nm.group_vips' : 'nm.name'));
-    $('#nmN').style.minWidth = k === 'product' ? '22em' : '';
-    $('#nmC').hidden = k !== 'net';
-  };
-  // countries for networks, named in the reader's language
-  if (form) worldMap().then(w => {
-    const cur = $('#nmC').value;
-    $('#nmC').innerHTML = `<option value="">${esc(t('nm.country_none'))}</option>` + Object.keys(w.c).map(cc => [cc, country(cc)]).sort((x, y) => x[1].localeCompare(y[1], LANG)).map(([cc, n]) => `<option value="${cc}">${esc(n)}</option>`).join('');
-    $('#nmC').value = cur;
-  }).catch(() => {});
-  tab.innerHTML = `<tr><th>${t('nm.type')}</th><th>${t('nm.address')}</th><th>${t('nm.name')}</th><th><span class="vh">#</span></th></tr>` + (rows.map(r => `<tr><td class="nw">${t('nm.k_' + r.k)}</td>
-      <td class="nw">${r.k === 'product' || r.k === 'pool' ? `<b>${esc(r.a)}</b>` : `<code>${esc(r.a)}${r.k === 'iface' ? ' #' + esc(r.x) : ''}</code>`}</td><td>${r.k === 'product' || r.k === 'pool' ? `<code>${esc(r.n.split(',').join(', '))}</code>${r.extra ? ` <span class="muted">${esc(r.extra)}</span>` : ''}` : `${r.c ? `<span class="tag">${esc(country(r.c))}</span> ` : ''}${r.k === 'snmp' ? `<span class="muted">${esc(t('nm.community'))}:</span> ` : ''}${esc(r.n.replace(/\s*\bspeed=\d+/, ''))}${/\bspeed=(\d+)/.test(r.n) ? ` <span class="muted">${fmtBps(+r.n.match(/\bspeed=(\d+)/)[1])}</span>` : ''}`}</td>
-      <td class="nw" style="text-align:end">${admOnly(`${r.k === 'pool' ? '' : `<button class="btn" data-nme="${r.i}">${t('nm.edit')}</button> `}<button class="btn" data-nmd="${r.i}">${t('nm.delete')}</button>`)}</td></tr>`).join('') ||
-    `<tr><td colspan="4" class="empty">${t('nm.empty')}</td></tr>`);
-  const msg = (ok, text) => { const m = $('#nmMsg'); m.style.color = ok ? 'var(--good)' : 'var(--crit)'; m.textContent = text; };
-  const save = async lines => {
-    const text = lines.join('\n');
-    const res = await fetch('/api/inventory', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text})});
-    const j = await res.json().catch(() => ({}));
-    if (!res.ok) { msg(false, failText(res, j)); return false; }
-    $('#inv').value = text; msg(true, t('src.saved')); loadStatus(); namesForm(); return true;
-  };
-  const lines = () => $('#inv').value.split('\n');
-  const reset = () => { editing = null; $('#nmAdd').textContent = t('nm.add'); $('#nmCancel').hidden = true; ['#nmA', '#nmI', '#nmN', '#nmC'].forEach(x => $(x).value = ''); };
-  // The table above is for everyone; the rest of this wires the form,
-  // which is only on the page for an administrator.
-  if (!form) return;
-  $('#nmK').onchange = sync; sync();
-  $('#nmCancel').onclick = reset;
-  $('#nmAdd').onclick = async () => {
-    const r = {k: $('#nmK').value, a: $('#nmA').value.trim(), x: $('#nmI').value.trim(), n: $('#nmN').value.trim().replace(/\s+/g, ' '), c: $('#nmC').value,
-      extra: editing != null ? (rows.find(x => x.i === editing) || {}).extra || '' : ''};
-    if (!r.a || !r.n || (r.k === 'iface' && !r.x)) { msg(false, t('nm.missing')); return; }
-    const ip = /^(\d{1,3}(\.\d{1,3}){3}|[0-9a-fA-F:]*:[0-9a-fA-F:.]*)$/;
-    if (r.k === 'product') {
-      // commas, full-width commas, 、 or spaces all separate VIPs
-      r.n = r.n.split(/[,，、;；\s]+/).filter(Boolean).join(',');
-      if (!r.n || !r.n.split(',').every(x => ip.test(x))) { msg(false, t('nm.bad_vips', {a: r.n})); return; }
-    } else if (r.k === 'net' ? !(r.a.includes('/') && ip.test(r.a.split('/')[0]) && /^\d{1,3}$/.test(r.a.split('/')[1])) : !ip.test(r.a)) { msg(false, t(r.k === 'net' ? 'nm.bad_net' : 'nm.bad_addr', {a: r.a})); return; }
-    if (r.k === 'iface' && !/^\d+$/.test(r.x)) { msg(false, t('nm.bad_index', {x: r.x})); return; }
-    const ls = lines();
-    // a name for something already named replaces the old one
-    const same = rows.find(x => x.k === r.k && x.a === r.a && x.x === r.x && x.i !== editing);
-    if (editing != null) { ls[editing] = nmLine(r); if (same) ls.splice(same.i, 1); }
-    else if (same) ls[same.i] = nmLine(r);
-    else { while (ls.length && ls[ls.length - 1].trim() === '') ls.pop(); ls.push(nmLine(r)); }
-    if (await save(ls)) reset();
-  };
-  tab.querySelectorAll('[data-nmd]').forEach(b => b.onclick = async () => {
-    const i = +b.dataset.nmd, r = rows.find(x => x.i === i);
-    if (!confirm(t('nm.confirm', {x: nmLine(r)}))) return;
-    const ls = lines(); ls.splice(i, 1); save(ls);
-  });
-  tab.querySelectorAll('[data-nme]').forEach(b => b.onclick = () => {
-    const r = rows.find(x => x.i === +b.dataset.nme);
-    editing = r.i; $('#nmK').value = r.k; sync();
-    $('#nmA').value = r.a; $('#nmI').value = r.x; $('#nmN').value = r.n; $('#nmC').value = r.c || '';
-    $('#nmAdd').textContent = t('nm.save_edit'); $('#nmCancel').hidden = false; $('#nmA').focus();
-  });
-}
 
 // Drill-down: one host or one service, everything about it on one page.
 // Every value on it opens the same menu, so one can keep drilling.
@@ -3753,7 +3896,7 @@ views.detail = async (el) => {
   const [d, conv, side1, side2, rec, fd] = await Promise.all([
     api('overview', {}, fs), api('topn', {dim: 'conv', limit: 30}, fs),
     api('topn', {dim: isIP ? 'port' : 'client', limit: 15}, fs), api('topn', {dim: isIP ? 'country' : 'server', limit: 15}, fs),
-    api('records', {limit: 50}, fs), isIP ? api('findings', {status: 'all', ip: det.v}, []).catch(() => null) : null]);
+    api('records', {limit: 50}, fs), isIP && paid() ? api('findings', {status: 'all', ip: det.v}, []).catch(() => null) : null]);
   const title = isIP ? (names.get(det.v) ? `${esc(names.get(det.v))} <span class="sub">${esc(det.v)}</span>` : esc(det.v)) : esc(det.v);
   $('#title').textContent = t('nav.detail') + ': ' + (isIP ? (names.get(det.v) || det.v) : det.v);
   const tot = d.totals, series = d.series || {times: [], names: [], values: []};
@@ -3766,12 +3909,12 @@ views.detail = async (el) => {
     <div class="panel c12"><div class="dhead"><h2>${title}</h2>
       ${isIP ? `<div class="seg" role="group" style="margin-inline-start:auto">${[['', 'det.role_both'], ['client', 'det.role_cli'], ['server', 'det.role_srv']].map(([k, l]) => `<button data-drole="${k}" aria-pressed="${role === k}">${esc(t(l))}</button>`).join('')}</div>` : ''}
       <button class="v btn" data-k="${isIP ? 'ip' : 'port'}" data-val="${esc(det.v)}" data-label="${esc(isIP ? (names.get(det.v) || det.v) : det.v)}" aria-haspopup="menu">${esc(t('pop.actions'))} ▾</button></div>
-      <div class="kpis" style="grid-template-columns:repeat(4,1fr);margin-top:10px">
+      <div class="kpis k4" style="margin-top:10px">
         <div class="kpi"><div class="lab">${t('kpi.total', {r: rangeLabel()})}</div><div class="n">${fmtBytes(tot.wire)}</div><div class="d muted">${d.peak_at ? esc(t('kpi.peak', {v: fmtBps(d.peak_bps), t: fmtTime(d.peak_at, spanMs())})) : '&nbsp;'}</div></div>
         <div class="kpi"><div class="lab">${t(inSB() ? 'sb.avg' : 'kpi.now')}</div><div class="n">${fmtBps(inSB() ? tot.wire * 8 / (spanMs() / 1000) : d.now_bps)}</div><div class="d">&nbsp;</div></div>
         <div class="kpi"><div class="lab">${t(isIP ? 'det.peers' : 'det.clients')}</div><div class="n">${nf(isIP ? tot.peers + tot.hosts - 1 : tot.hosts)}</div><div class="d">&nbsp;</div></div>
         <div class="kpi"><div class="lab">${t('kpi.peers')}</div><div class="n">${tot.peers_at_least ? '≥ ' : ''}${nf(tot.peers)}</div><div class="d muted">${esc(t('kpi.countries', {n: nf(tot.countries)}))}</div></div>
-      </div></div>
+      </div><div id="libLine"></div></div>
     ${fd && (fd.findings || []).length ? panel('c12', t('det.findings'), '', `<table class="fd">${findingRows(fd.findings, true, det.v)}</table>`) : ''}
     <div class="panel c12"><div class="ph"><h2>${t('ov.bw_title')}</h2><span class="sub">${lines.length ? esc(baseText(d, 'sub')) : ''}</span></div>
       <div class="chart" id="chDet" style="height:220px" aria-label="${esc(t('ov.bw_title'))}"></div>
@@ -3786,6 +3929,7 @@ views.detail = async (el) => {
   </div>`;
   tsChart($('#chDet'), {times: series.times, areas, lines, settledTo: series.settled_to, dataFrom: series.data_from});
   el.querySelectorAll('[data-drole]').forEach(b => b.onclick = () => { state.det = {...det, role: b.dataset.drole}; render(); });
+  if (isIP && licensed() && publicIP(det.v)) window.T66.knownLine($('#libLine'), det.v);
   if (isIP) peersBox(el.querySelector('#peersBox'), table, fs, role, JSON.stringify([state.r, state.cf, state.ct, det.v, fs]), det.v);
   bindFindings(el);
 };
@@ -3827,7 +3971,7 @@ function peersBox(box, table, fs, role, key, self) {
 // ------------------------------------------------------------ shell
 // Settings, data cleanup, offline analysis and live flow records have no use
 // for the time range, refresh and copy link.
-const NOBAR_VIEWS = new Set(['help', 'sources', 'cleanup', 'sandbox', 'account', 'tokens', 'auth', 'names', 'geodb', 'license', 'integrations', 'billing']);
+const NOBAR_VIEWS = new Set(['help', 'sources', 'cleanup', 'sandbox', 'account', 'tokens', 'auth', 'names', 'geodb', 'license', 'integrations', 'billing', 'library']);
 function renderBar() {
   const off = NOBAR_VIEWS.has(state.v) || (state.v === 'records' && state.rl);
   if (off) $('#range').hidden = true;
@@ -3886,6 +4030,9 @@ let drawnAt = 0;
 async function render(push) {
   // the default password of a new installation is changed before anything else
   if (me?.must_change) state.v = 'account';
+  // a read-only account has exactly one page; every other address folds back
+  // to it (the server refuses the data in any case)
+  else if (isRO()) state.v = 'billing';
   document.body.classList.toggle('mustchange', !!me?.must_change);
   renderSB();
   renderBar();
@@ -3893,7 +4040,7 @@ async function render(push) {
   renderFbar();
   writeHash(push);
   // the inventory and the account are tabs of the settings, and light its entry
-  const navV = SET_VIEWS.has(state.v) ? 'sources' : state.v;
+  const navV = SET_VIEWS.has(state.v) ? 'sources' : THREAT_VIEWS.has(state.v) ? 'threats' : state.v;
   $('#title').textContent = t(navKey(state.v));  // the detail view refines it
   document.title = t(navKey(state.v)) + ' · ' + BRAND.name;
   document.querySelectorAll('#nav button, #help').forEach(b => b.dataset.v === navV ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
@@ -3905,18 +4052,16 @@ async function render(push) {
   const el = $('#v-' + state.v), seq = ++loadSeq;
   partialFrom = 0;
   try {
-    await views[state.v](el);
+    // a phone gets the pages worth opening on one
+    if (T66Nav.phone() && !isRO() && !T66Nav.onPhone(state.v)) el.innerHTML = `<div class="panel"><div class="empty"><p>${esc(t('phone.desk'))}</p><a class="btn primary" href="#v=overview">${esc(t('nav.overview'))}</a></div></div>`;
+    else await views[state.v](el);
     if (seq === loadSeq) partialNote(el);
   } catch (e) {
     if (e.message !== 'login' && seq === loadSeq) el.innerHTML = errorBox(e);
   }
-  if (seq === loadSeq) { drawnAt = Date.now(); resolveNames(); focusableScroll(el); }
+  if (seq === loadSeq) { drawnAt = Date.now(); resolveNames(); focusableScroll(el); stackTables(el); }
 }
 function go(v) {
-  // a read-only account has exactly one page; every other destination
-  // folds back to it (the server refuses the data in any case)
-  if (me && me.readonly && v !== 'billing') v = 'billing';
-  if (v === 'names') { v = 'billing'; state.bt = 'inventory'; }
   state.v = v; render(true); window.scrollTo(0, 0);
 }
 
@@ -3930,6 +4075,7 @@ async function loadStatus() {
   try {
     const res = await fetch('/api/status');
     if (res.status === 401) { showLogin(); return; }
+    if (!res.ok) return;
     const s = await res.json();
     for (const [ip, n] of Object.entries(s.hosts || {})) names.set(ip, n);
     $('#demo').hidden = !s.demo; $('#demo').textContent = t('demo.badge');
@@ -3938,12 +4084,17 @@ async function loadStatus() {
     setup = s;
     setBrand(s.brand);
     const L = lic = s.license || null;
+    if (s.readonly) { // a customer: how the page looks, and no more
+      marked = !!L?.watermark;
+      markNotice = L?.notice || '';
+      applyMark();
+      return;
+    }
     if (L) {
       const id = `<span class="muted">${esc(t('lic.id', {id: L.installation_id}))}</span>`;
       let head;
       if (L.registered) head = t(L.days < 0 ? 'lic.perp' : 'lic.ok', {c: L.customer, n: L.days});
-      else if (L.kind === 'expired') head = t('lic.exp', {c: L.customer, d: L.expires});
-      else head = t('lic.unreg');
+      else head = licProblem() || t('lic.unreg');
       const tail = L.registered ? '' : ` ${esc(t('lic.mark'))} `;
       // registered to whom, and as what: a licence bought by one person is
       // not a company's, and the footer is where a screenshot shows it
@@ -3966,6 +4117,8 @@ async function loadStatus() {
     clockBar(s.clock_skews || []);
     $('#findBadge').hidden = !s.findings_open; $('#findBadge').textContent = s.findings_open;
     paidFlag = !!s.paid;
+    customersFlag = !!s.customers;
+    licensedFlag = !!s.registered;
     markPaidNav();
   } catch (e) {}
 }
@@ -3989,6 +4142,8 @@ function fillSelf() {
 }
 
 function showLogin() {
+  $('#drawer').close();
+  $('#freezeReview').close('cancel');
   $('#app').hidden = true; $('#login').hidden = false;
   $('#loginForm [name=user]').focus();
   // the default password, while a new installation (or the demo) still has it
@@ -4013,18 +4168,17 @@ async function loadMe() {
   try { const r = await fetch('/api/me'); if (r.ok) me = await r.json(); } catch (e) {}
   // the third-party authentication tab: administrators, in builds that have it
   authAvail = false;
-  if (me && me.admin) {
+  if (me && me.admin && me.pro) {
     try { const r = await fetch('/api/ldap'); if (r.ok) authAvail = !!(await r.json()).available; } catch (e) {}
   }
   document.body.classList.toggle('wadmin', !!(me && me.admin));
   setBrand(BRAND);
-  if (me && me.readonly) {
-    // the shell narrows to the one page this account may open
-    document.querySelectorAll('#nav [data-v]').forEach(b => { if (b.dataset.v !== 'billing') b.hidden = true; });
-    const sh = $('#share');
-    if (sh) sh.hidden = true;
-    if (state.v !== 'billing') state.v = 'billing';
-  }
+  // the shell narrows to the one page a read-only account may open
+  document.body.classList.toggle('roacct', isRO());
+  const name = $('#nav [data-v=billing] [data-i]');
+  name.dataset.i = navKey('billing');
+  name.textContent = t(name.dataset.i);
+  markPaidNav();
 }
 $('#loginForm').addEventListener('submit', async e => {
   e.preventDefault();
@@ -4083,7 +4237,29 @@ $('#help').onclick = () => {
   go('help');
 };
 
+// Keep one navigation tree so that badges and account restrictions stay in sync.
+function setupNavigation() {
+  const drawer = $('#drawer'), rail = $('#rail'), open = $('#menuOpen');
+  const narrow = matchMedia('(max-width: 820px)');
+  function layout() {
+    drawer.close();
+    if (narrow.matches) drawer.append(rail);
+    else drawer.after(rail);
+  }
+  layout();
+  narrow.addEventListener('change', layout);
+  open.onclick = () => {
+    drawer.showModal();
+    (rail.querySelector('[aria-current="page"]') || $('#menuClose')).focus();
+  };
+  $('#menuClose').onclick = () => drawer.close();
+  drawer.addEventListener('click', e => {
+    if (e.target === drawer || e.target.closest('[data-v], #logout')) drawer.close();
+  });
+}
+
 async function init() {
+  setupNavigation();
   $('#lang').innerHTML = LANGS.map(([c, n]) => `<option value="${c}">${n}</option>`).join('');
   const lang = pickLang();
   await loadLang(lang);
@@ -4137,5 +4313,5 @@ function focusableScroll(root) {
 
 init();
 // What limits.js (the traffic limits panel) uses of this file.
-window.T66 = {esc, t, nf, fmtBps, ipCell, adm, failText, get LANG() { return LANG; }, openBilling: (kind, name) => { billObj = {kind, name}; billRange = '7d'; billDrillPending = true; go('billing'); }};
+window.T66 = {esc, t, nf, fmtBytes, fmtBps, ipCell, V, status, panel, paywall, writeHash: () => writeHash(false), adm, failText, toast, country, worldMap, state, render: p => render(p), statusChanged: () => loadStatus(), get LANG() { return LANG; }, openBilling: (kind, name) => { billObj = {kind, name}; billRange = '7d'; billDrillPending = true; go('billing'); }};
 })();

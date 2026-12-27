@@ -15,9 +15,10 @@ Ein Programm, sonst nichts zu installieren: kein Datenbankserver, kein Docker. L
 
 Web- und Terminaloberfläche in 16 Sprachen.
 
-- **Verkehrsalarme (Enterprise, MSP):** Mail und Webhook (JSON, WeCom, DingTalk, Feishu oder Slack), wenn eine der verkehrsreichsten Adressen stark ansteigt oder abfällt.
+- **Alarme (Enterprise, MSP):** eine Mail oder eine Nachricht an WeCom, DingTalk, Feishu, Slack oder einen JSON-Webhook bei Bedrohungen, verletzten Verkehrsgrenzen, einem verstummten Gerät, einer fast vollen Leitung und plötzlichem Anstieg oder Rückgang einer stark genutzten Adresse.
+- **Tunnelanalyse (Enterprise, MSP):** wer in VXLAN, GENEVE, GRE, L2TP und anderen Tunneln mit wem spricht und über welche Dienste.
 - **Geplante Berichte (Enterprise, MSP):** der Bericht des vorigen Tages, der vorigen Woche oder des vorigen Monats per Mail, zu einer gewählten Stunde.
-- **S3-Sicherung:** traffic66 sichert sich im laufenden Betrieb nach Amazon S3 oder in einen S3-kompatiblen Speicher; mit gesetzter Passphrase wird jede Sicherung verschlüsselt, bevor sie diese Maschine verlässt.
+- **S3-Sicherung (Standard, Enterprise, MSP):** traffic66 sichert sich im laufenden Betrieb nach Amazon S3 oder in einen S3-kompatiblen Speicher; mit gesetzter Passphrase wird jede Sicherung verschlüsselt, bevor sie diese Maschine verlässt.
 
 ## Schnellstart
 
@@ -194,15 +195,18 @@ In der Weboberfläche: **Hilfe** im Menü. Auf GitHub: [MANUAL.de.md](MANUAL.de.
 | | Kostenlos | Standard | Enterprise | MSP |
 |---|---|---|---|---|
 | Flow-Erfassung, Übersicht, TOP, Verkehrsdetails, Flow-Datensätze, Flow-Pfade, Geo & Netze, Bedrohungsdaten, Offline-pcap | ✓ | ✓ | ✓ | ✓ |
-| Sicherung nach S3 im laufenden Betrieb (optional verschlüsselt, bevor sie diese Maschine verlässt) | ✓ | ✓ | ✓ | ✓ |
 | Konten | 3 | 10 | unbegrenzt | unbegrenzt |
 | Berichte und Seiten | Zeichen „traffic66 NICHT REGISTRIERT“ | ohne Zeichen | ohne Zeichen | ohne Zeichen |
 | Produktivbetrieb in Unternehmen | – (nur Evaluierung, unter 32 Tagen) | ✓ | ✓ | ✓ |
-| Befunde, Abrechnung (nach Produktlinie, Abrechnungspool, IP-Gruppe oder einzelner IP; 95.-Perzentil- und Volumenpreise mit Beträgen; Export, Monatsabrechnungen), Schnittstellenprüfung, Inventar | – | – | ✓ | ✓ |
-| Kundenabrechnung (Kunden, Verträge, festgeschriebene Rechnungen) und Upstream-Kosten (Lieferanten, Leitungen, Kostenverträge, Marge, Lieferantenabrechnungen) | – | – | ✓ | ✓ |
-| Nur-Lese-Konten, eingebettete Diagramme, eigenes Logo | – | – | ✓ | ✓ |
+| Sicherung nach S3 im laufenden Betrieb (optional verschlüsselt, bevor sie diese Maschine verlässt) | – | ✓ | ✓ | ✓ |
+| Schnittstellenprüfung, API-Tokens, Schnittstellen mit SNMPv3 lesen, Bibliothek bösartiger IPs: Suche und Online-Aktualisierung | – | ✓ | ✓ | ✓ |
+| Befunde, Abrechnung (nach Produktlinie, Abrechnungspool, IP-Gruppe oder einzelner IP; 95.-Perzentil- und Volumenpreise mit Beträgen; Export, Monatsabrechnungen), Inventar | – | – | ✓ | ✓ |
+| Alarme per E-Mail und an WeCom, DingTalk, Feishu oder Slack (Bedrohungen, Verkehrsgrenzen, stumme Geräte, volle Leitungen), geplanter Bericht per E-Mail | – | – | ✓ | ✓ |
+| Tunnelanalyse (was in VXLAN, GRE, L2TP und anderen läuft), Liste der Geräte, die jeden Flow doppelt melden | – | – | ✓ | ✓ |
+| Eingebettete Diagramme, eigenes Logo | – | – | ✓ | ✓ |
 | Anmeldung über LDAP / Active Directory, Syslog an ein SIEM | – | – | ✓ | ✓ |
-| Verkehrsalarme per Mail und Webhook, geplanter Bericht per Mail | – | – | ✓ | ✓ |
+| Kundenabrechnung (Kunden, Verträge, festgeschriebene Rechnungen) und Upstream-Kosten (Lieferanten, Leitungen, Kostenverträge, Marge, Lieferantenabrechnungen) | – | – | – | ✓ |
+| Nur-Lese-Konten für Kunden, jedes sieht nur den eigenen Verkehr | – | – | – | ✓ |
 | White Label (Ihr eigener Produktname) | – | – | – | ✓ |
 | Preis | kostenlos | auf Anfrage | auf Anfrage | auf Anfrage |
 

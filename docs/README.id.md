@@ -15,9 +15,10 @@ Satu program, tidak ada lagi yang perlu dipasang: tanpa server database, tanpa D
 
 Antarmuka web dan terminal dalam 16 bahasa.
 
-- **Peringatan trafik (Enterprise, MSP):** email dan webhook (JSON, WeCom, DingTalk, Feishu, atau Slack) ketika salah satu alamat tersibuk melonjak atau turun tajam.
+- **Peringatan (Enterprise, MSP):** email atau pesan ke WeCom, DingTalk, Feishu, Slack, atau webhook JSON untuk ancaman, batas trafik yang dilanggar, perangkat yang berhenti mengirim, tautan yang hampir penuh, serta lonjakan atau penurunan tajam alamat yang sibuk.
+- **Analisis terowongan (Enterprise, MSP):** siapa berbicara dengan siapa di dalam VXLAN, GENEVE, GRE, L2TP, dan terowongan lain, serta lewat layanan apa.
 - **Laporan terjadwal (Enterprise, MSP):** laporan hari, minggu, atau bulan sebelumnya lewat email, pada jam yang dipilih.
-- **Cadangan ke S3:** traffic66 mencadangkan dirinya ke Amazon S3 atau penyimpanan yang kompatibel dengan S3 tanpa berhenti; dengan frasa sandi, setiap cadangan dienkripsi sebelum meninggalkan mesin ini.
+- **Cadangan ke S3 (Standard, Enterprise, MSP):** traffic66 mencadangkan dirinya ke Amazon S3 atau penyimpanan yang kompatibel dengan S3 tanpa berhenti; dengan frasa sandi, setiap cadangan dienkripsi sebelum meninggalkan mesin ini.
 
 ## Mulai cepat
 
@@ -194,15 +195,18 @@ Di antarmuka web: **Bantuan** di menu. Di GitHub: [MANUAL.id.md](MANUAL.id.md)
 | | Gratis | Standard | Enterprise | MSP |
 |---|---|---|---|---|
 | Pengumpulan flow, Ringkasan, TOP, detail trafik, catatan flow, jalur flow, Geo & jaringan, intelijen ancaman, pcap offline | ✓ | ✓ | ✓ | ✓ |
-| Cadangan ke S3 sambil berjalan (enkripsi opsional sebelum meninggalkan mesin ini) | ✓ | ✓ | ✓ | ✓ |
 | Akun | 3 | 10 | tanpa batas | tanpa batas |
 | Laporan dan halaman | tanda "traffic66 BELUM TERDAFTAR" | tanpa tanda | tanpa tanda | tanpa tanda |
 | Penggunaan produksi oleh perusahaan | – (hanya evaluasi, kurang dari 32 hari) | ✓ | ✓ | ✓ |
-| Temuan, Penagihan (menurut lini produk, pool penagihan, grup IP, atau IP tunggal; harga persentil 95 dan volume dengan jumlah; ekspor, laporan bulanan), Pemeriksaan antarmuka, Inventaris | – | – | ✓ | ✓ |
-| Penagihan pelanggan (pelanggan, kontrak, faktur yang dibekukan) dan biaya upstream (pemasok, link, kontrak biaya, margin, tagihan pemasok) | – | – | ✓ | ✓ |
-| Akun hanya-baca, grafik tersemat, logo sendiri | – | – | ✓ | ✓ |
+| Cadangan ke S3 sambil berjalan (enkripsi opsional sebelum meninggalkan mesin ini) | – | ✓ | ✓ | ✓ |
+| Pemeriksaan antarmuka, token API, membaca antarmuka dengan SNMPv3, pustaka IP berbahaya: pencarian dan pembaruan daring | – | ✓ | ✓ | ✓ |
+| Temuan, Penagihan (menurut lini produk, pool penagihan, grup IP, atau IP tunggal; harga persentil 95 dan volume dengan jumlah; ekspor, laporan bulanan), Inventaris | – | – | ✓ | ✓ |
+| Peringatan lewat email dan ke WeCom, DingTalk, Feishu, atau Slack (ancaman, batas trafik, perangkat diam, tautan penuh), laporan terjadwal lewat email | – | – | ✓ | ✓ |
+| Analisis terowongan (isi VXLAN, GRE, L2TP, dan lainnya), daftar perangkat yang melaporkan setiap flow dua kali | – | – | ✓ | ✓ |
+| Grafik tersemat, logo sendiri | – | – | ✓ | ✓ |
 | Masuk dengan LDAP / Active Directory, syslog ke SIEM | – | – | ✓ | ✓ |
-| Peringatan trafik lewat email dan webhook, laporan terjadwal lewat email | – | – | ✓ | ✓ |
+| Penagihan pelanggan (pelanggan, kontrak, faktur yang dibekukan) dan biaya upstream (pemasok, link, kontrak biaya, margin, tagihan pemasok) | – | – | – | ✓ |
+| Akun hanya-baca untuk pelanggan, masing-masing hanya melihat trafiknya sendiri | – | – | – | ✓ |
 | White label (nama produk Anda sendiri) | – | – | – | ✓ |
 | Harga | gratis | hubungi kami | hubungi kami | hubungi kami |
 

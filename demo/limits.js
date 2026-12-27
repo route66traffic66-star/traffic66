@@ -98,7 +98,7 @@ async function watchPanel(box) {
     const cur = await fetch('/api/inventory').then(r => r.json()).catch(() => null);
     if (!cur) return;
     const text = (cur.text || '').replace(/\s*$/, '\n') + 'watch ' + l + '\n';
-    const r = await fetch('/api/inventory', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text})});
+    const r = await fetch('/api/inventory', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text, rev: cur.rev})});
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { say(false, esc(j.message || failText(r, j))); return; }
     await watchPanel(box);
@@ -107,9 +107,9 @@ async function watchPanel(box) {
 }
 window.T66.watchPanel = watchPanel;
 
-// The traffic alerts, on their own tab of the Integrations page: when to
-// send (a rise or a fall of a busy single VIP), where (email, webhook),
-// how often at most, and the addresses watched now. Administrators only.
+// The alerts, on their own tab of the Integrations page: what to send, where
+// (email, webhook), in which language and how often at most, and the busy
+// addresses watched now. Administrators only.
 function parseRate(v) {
   const m = /^\s*([\d.]+)\s*([kKmMgGtT]?)\s*(?:bit\/s|bps|b)?\s*$/.exec(v || '');
   if (!m) return NaN;
@@ -127,38 +127,70 @@ async function notifyPanel(box) {
   const fmtLab = {json: t('nt.fmt_json'), wecom: 'WeCom (企业微信)', dingtalk: 'DingTalk (钉钉)', feishu: 'Feishu / Lark (飞书)', slack: 'Slack'};
   const when = x => x && !x.startsWith('0001') ? new Intl.DateTimeFormat(window.T66.LANG, {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}).format(new Date(x)) : '';
   const fld = (id, lab, val, attrs = '', wide = false) => `<div class="afield${wide ? ' slwide' : ''}"><label for="${id}">${esc(lab)}</label><input id="${id}" value="${esc(val)}" ${attrs}></div>`;
+  const sel = (id, lab, opts) => `<div class="afield"><label for="${id}">${esc(lab)}</label><select id="${id}">${opts}</select></div>`;
+  const h3 = s => `<h3 class="slhead">${esc(s)}</h3>`;
+  // one line for each kind of alert: whether to send it, then its limits
+  const pick = (id, on, lab, more = '') => `<div class="ntrow"><label class="slchk"><input type="checkbox" id="${id}"${on ? ' checked' : ''}> ${esc(lab)}</label>${more ? `<div class="ntmore">${more}</div>` : ''}</div>`;
+  const langs = [...document.querySelectorAll('#lang option')].map(o => [o.value, o.textContent.trim()]);
+  const lang = c.enabled || c.lang !== 'en' ? c.lang : window.T66.LANG; // a first visit: the language of the page
+  const link = c.link || (c.enabled || /^(localhost|127\.|\[::1)/.test(location.hostname) ? '' : location.origin);
   box.innerHTML = `<div class="ph"><h2>${esc(t('nt.title'))}</h2><span class="sub">${esc(t('nt.sub'))}</span>
       <span class="slstate ${c.enabled ? 'on' : ''}">${esc(t(c.enabled ? 'sl.on' : 'sl.off'))}</span></div>
+    <label class="slchk"><input type="checkbox" id="ntOn"${c.enabled ? ' checked' : ''}> ${esc(t('nt.enabled'))}</label>
+    ${h3(t('nt.what'))}
+    <div class="ntlist">
+      ${pick('ntThr', c.threats > 0, t('nt.threats'), sel('ntSev', t('sl.min_sev'), [3, 2, 1].map(v => opt(String(v), String(c.threats || 3), t('nt.sev_' + v))).join('')))}
+      ${pick('ntDev', c.devices, t('nt.devices'), fld('ntSil', t('nt.silent_min'), c.silent_min || 10, 'inputmode="numeric" maxlength="4"'))}
+      ${pick('ntLnk', c.links, t('nt.links'), fld('ntPct', t('nt.full_pct'), c.full_pct || 80, 'inputmode="numeric" maxlength="3"'))}
+      ${pick('ntLim', c.limits, t('nt.limits', {tab: t('lm.title')}))}
+      ${pick('ntVip', c.traffic, t('nt.traffic'), fld('ntBase', t('nt.min_base'), rateText(c.min_base_bps || 3e9), 'placeholder="3G" maxlength="12"')
+        + fld('ntSurge', t('nt.surge'), c.surge_pct ?? 100, 'inputmode="numeric" maxlength="6"') + fld('ntDrop', t('nt.drop'), c.drop_pct ?? 50, 'inputmode="numeric" maxlength="3"')
+        + fld('ntFor', t('nt.for'), c.for_min || 10, 'inputmode="numeric" maxlength="2"'))}
+      ${pick('ntRec', c.recover, t('nt.recover'))}
+    </div>
+    <p class="muted ntnote">${esc(t('nt.help'))}</p>
+    ${h3(t('nt.where'))}
     <div class="slform">
-      <label class="slchk"><input type="checkbox" id="ntOn"${c.enabled ? ' checked' : ''}> ${esc(t('nt.enabled'))}</label>
-      ${fld('ntBase', t('nt.min_base'), rateText(c.min_base_bps || 3e9), 'placeholder="3G" maxlength="12"')}
-      ${fld('ntSurge', t('nt.surge'), c.surge_pct ?? 100, 'inputmode="numeric" maxlength="6"')}
-      ${fld('ntDrop', t('nt.drop'), c.drop_pct ?? 50, 'inputmode="numeric" maxlength="3"')}
-      ${fld('ntFor', t('nt.for'), c.for_min || 10, 'inputmode="numeric" maxlength="2"')}
+      ${sel('ntLang', t('nt.lang'), langs.map(([v, l]) => opt(v, lang, l)).join(''))}
       ${fld('ntCap', t('nt.per_hour'), c.per_hour || 30, 'inputmode="numeric" maxlength="4"')}
-      <p class="muted slwide" style="grid-column:span 3;margin:0;font-size:var(--fs-4)">${esc(t('nt.help'))}</p>
-      <h3 class="slchk" style="margin:8px 0 0;font-size:var(--fs-5)">${esc(t('nt.email'))}</h3>
+      ${fld('ntLink', t('nt.link'), link, 'placeholder="https://traffic66.example.com" maxlength="255"', true)}
+    </div>
+    ${h3(t('nt.email'))}
+    <div class="slform">
       ${fld('ntSmtp', t('nt.smtp'), c.smtp || '', 'placeholder="smtp.example.com:587" maxlength="255"')}
-      <div class="afield"><label for="ntTls">${esc(t('nt.tls'))}</label><select id="ntTls">${opt('starttls', c.smtp_tls || 'starttls', 'STARTTLS')}${opt('tls', c.smtp_tls, 'TLS')}${opt('none', c.smtp_tls, t('nt.none'))}</select></div>
+      ${sel('ntTls', t('nt.tls'), opt('starttls', c.smtp_tls || 'starttls', 'STARTTLS') + opt('tls', c.smtp_tls, 'TLS') + opt('none', c.smtp_tls, t('nt.none')))}
       ${fld('ntUser', t('nt.user'), c.smtp_user || '', 'autocomplete="off" maxlength="255"')}
       <div class="afield"><label for="ntPass">${esc(t('nt.pass'))}</label><input id="ntPass" type="password" autocomplete="new-password" placeholder="${esc(d.has_pass ? t('nt.pass_kept') : '')}" maxlength="255"></div>
       ${fld('ntFrom', t('nt.from'), c.from || '', 'placeholder="traffic66@example.com" maxlength="255"', true)}
       ${fld('ntTo', t('nt.to'), (c.to || []).join(', '), 'placeholder="noc@example.com" maxlength="2000"', true)}
-      <h3 class="slchk" style="margin:8px 0 0;font-size:var(--fs-5)">Webhook</h3>
+    </div>
+    ${h3('Webhook')}
+    <div class="slform">
+      ${sel('ntFmt', t('nt.format'), (d.formats || ['json']).map(v => opt(v, c.webhook_format || 'json', fmtLab[v] || v)).join(''))}
       ${fld('ntHook', t('nt.webhook'), c.webhook || '', 'placeholder="https://" maxlength="1000"', true)}
-      <div class="afield"><label for="ntFmt">${esc(t('nt.format'))}</label><select id="ntFmt">${(d.formats || ['json']).map(v => opt(v, c.webhook_format || 'json', fmtLab[v] || v)).join('')}</select></div>
+      <div class="afield" id="ntSecF"><label for="ntSec">${esc(t('nt.secret'))}</label><input id="ntSec" type="password" autocomplete="new-password" placeholder="${esc(d.has_secret ? t('nt.pass_kept') : '')}" maxlength="255"></div>
     </div>
     <div class="afbtns" style="justify-content:flex-start"><button class="btn primary" id="ntSave">${esc(t('sl.save'))}</button><button class="btn" id="ntTest">${esc(t('sl.test'))}</button><span id="ntMsg" class="slmsg" role="status"></span></div>
     <p class="slstats">${esc(t('nt.stats', {s: nf(st.sent || 0), f: nf(st.failed || 0), h: nf(st.held || 0)}))}${when(st.last_sent) ? ' · ' + esc(t('sl.last_sent', {t: when(st.last_sent)})) : ''}
       ${st.last_error ? `<br><span class="slerr">${esc(t('sl.last_err', {t: when(st.last_error_at), e: st.last_error}))}</span>` : ''}</p>
-    <h3 style="margin:16px 0 6px;font-size:var(--fs-5)">${esc(ws.length ? t('nt.watching', {n: nf(ws.length)}) : t('nt.watching_none'))}</h3>
+    ${c.enabled && c.traffic ? `<h3 class="slhead">${esc(ws.length ? t('nt.watching', {n: nf(ws.length)}) : t('nt.watching_none'))}</h3>` : ''}
     ${ws.length ? `<table class="wl">${ws.map(w => `<tr><td>${ipCell(w.addr)}</td><td>${esc(w.product || '')}</td><td class="num">${esc(fmtBps(w.peak_bps))}</td></tr>`).join('')}</table>` : ''}`;
   const g = id => box.querySelector(id);
   const msg = (ok, text) => { const m = g('#ntMsg'); m.className = 'slmsg ' + (ok ? 'ok' : 'bad'); m.textContent = text; };
-  const body = () => ({enabled: g('#ntOn').checked, min_base_bps: parseRate(g('#ntBase').value), surge_pct: +g('#ntSurge').value || 0,
-    drop_pct: +g('#ntDrop').value || 0, for_min: +g('#ntFor').value || 0, per_hour: +g('#ntCap').value || 0,
+  // the limits of what is not sent are greyed; only some services sign
+  const shown = () => {
+    box.querySelectorAll('.ntrow').forEach(r => { const on = r.querySelector('input[type=checkbox]').checked; r.classList.toggle('off', !on); r.querySelectorAll('.ntmore input, .ntmore select').forEach(x => { x.disabled = !on; }); });
+    g('#ntSecF').hidden = !['json', 'dingtalk', 'feishu'].includes(g('#ntFmt').value);
+  };
+  box.querySelectorAll('.ntrow input[type=checkbox]').forEach(x => { x.onchange = shown; });
+  g('#ntFmt').onchange = shown;
+  shown();
+  const on = id => g(id).checked, n = id => +g(id).value || 0;
+  const body = () => ({enabled: on('#ntOn'), threats: on('#ntThr') ? +g('#ntSev').value : 0, devices: on('#ntDev'), silent_min: n('#ntSil'), links: on('#ntLnk'), full_pct: n('#ntPct'),
+    limits: on('#ntLim'), traffic: on('#ntVip'), recover: on('#ntRec'), lang: g('#ntLang').value, link: g('#ntLink').value.trim(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone || '',
+    min_base_bps: parseRate(g('#ntBase').value), surge_pct: n('#ntSurge'), drop_pct: n('#ntDrop'), for_min: n('#ntFor'), per_hour: n('#ntCap'),
     smtp: g('#ntSmtp').value.trim(), smtp_tls: g('#ntTls').value, smtp_user: g('#ntUser').value.trim(), smtp_pass: g('#ntPass').value,
-    from: g('#ntFrom').value.trim(), to: [g('#ntTo').value], webhook: g('#ntHook').value.trim(), webhook_format: g('#ntFmt').value});
+    from: g('#ntFrom').value.trim(), to: [g('#ntTo').value], webhook: g('#ntHook').value.trim(), webhook_format: g('#ntFmt').value, webhook_secret: g('#ntSec').value});
   const post = async (path, b) => {
     const r = await fetch('/api/notify' + path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: b ? JSON.stringify(b) : undefined});
     const j = await r.json().catch(() => ({}));
@@ -166,7 +198,10 @@ async function notifyPanel(box) {
   };
   const save = async () => {
     const b = body();
-    if (!(b.min_base_bps > 0)) return t('nt.bad_rate');
+    if (b.traffic && !(b.min_base_bps > 0)) return t('nt.bad_rate');
+    for (const [id, lab, v, min, max] of [['#ntSil', 'nt.silent_min', b.silent_min, 5, 1440], ['#ntPct', 'nt.full_pct', b.full_pct, 50, 100], ['#ntSurge', 'nt.surge', b.surge_pct, 0, 10000],
+      ['#ntDrop', 'nt.drop', b.drop_pct, 0, 99], ['#ntFor', 'nt.for', b.for_min, 5, 60], ['#ntCap', 'nt.per_hour', b.per_hour, 1, 1000]])
+      if (!g(id).disabled && !(v >= min && v <= max)) { g(id).focus(); return t('nt.bad_num', {name: t(lab), min: nf(min), max: nf(max)}); }
     return post('', b);
   };
   g('#ntSave').onclick = async () => {
@@ -187,7 +222,7 @@ window.T66.notifyPanel = notifyPanel;
 
 // The scheduled report, on its own tab of the Integrations page: the
 // report page of the day, week or month before, sent by email through the
-// mail server of the traffic alerts. Administrators only.
+// mail server of the alerts. Administrators only.
 async function reportMailPanel(box) {
   const d = await fetch('/api/report/mail').then(r => r.ok ? r.json() : null).catch(() => null);
   if (!d) { box.remove(); return; }

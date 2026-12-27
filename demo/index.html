@@ -10,33 +10,60 @@
 <script src="demo/demo.js"></script>
 <style>.demo-ribbon{position:sticky;top:0;z-index:100;padding:6px 12px;line-height:16px;text-align:center;font:13px system-ui,sans-serif;background:#1f6fc5;color:#fff}.demo-ribbon a{color:#fff;text-decoration:underline}</style>
 <link rel="stylesheet" href="billing/billing.css">
+<link rel="stylesheet" href="console.css">
 <script src="theme.js"></script>
 </head>
 <body>
 <div class="app" id="app" hidden>
-<aside>
+<dialog id="drawer" aria-labelledby="menuLabel"></dialog>
+<aside id="rail">
+  <button type="button" id="menuClose" aria-label="Close"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19L19 5"/></svg></button>
   <div class="brand"><img class="logo" src="logo.svg" alt="traffic66"><div class="brandmeta" id="brandMeta"></div></div>
-  <div class="pick"><select id="lang" aria-label="Language"></select><button type="button" id="theme"><i></i><span></span></button></div>
   <nav class="dash" id="nav" aria-label="Dashboards">
-    <button data-v="overview"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span data-i="nav.overview"></span></button>
-    <button data-v="topn"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" stroke-width="3"/></svg><span data-i="nav.topn"></span></button>
-    <button data-v="traffic"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span data-i="nav.traffic"></span></button>
-    <button data-v="records"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7"/></svg><span data-i="nav.records"></span></button>
-    <button data-v="sankey"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h5c5 0 5-6 12-6M8 12c5 0 5 6 12 6"/><path d="M17 3l3 3-3 3M17 15l3 3-3 3"/></svg><span data-i="nav.sankey"></span></button>
-    <button data-v="ifaces"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10v4M11 10v4M15 10v4"/></svg><span data-i="nav.ifaces"></span></button>
-    <button data-v="billing"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg><span data-i="nav.custbilling"></span></button>
-    <hr>
-    <button data-v="findings"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg><span data-i="nav.findings"></span><span class="badge crit" id="findBadge" hidden></span></button>
-    <button data-v="threats"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/></svg><span data-i="nav.threats"></span></button>
-    <button data-v="geo"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg><span data-i="nav.geo"></span></button>
-    <button data-v="integrations"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0z"/><path d="M12 16v5"/></svg><span data-i="nav.integrations"></span></button>
-    <hr>
-    <button data-v="sources"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span data-i="nav.sources"></span><span class="badge" id="srcBadge" hidden></span></button>
-    <button data-v="sandbox"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l8-4 8 4-8 4z"/><path d="M4 7v10l8 4 8-4V7"/><path d="M12 11v10"/></svg><span data-i="nav.sandbox"></span></button>
-    <hr>
-    <button data-v="cleanup"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg><span data-i="nav.cleanup"></span></button>
+    <div class="navtop"><button type="button" id="navAll"></button></div>
+    <div class="navGroup" data-g="fav" hidden>
+      <div class="navLabel"><span data-i="shell.fav"></span></div>
+      <div class="navItems" id="nav-fav"></div>
+    </div>
+    <div class="navGroup" data-g="monitor">
+      <button type="button" class="navLabel" data-fold="monitor" aria-controls="nav-monitor" aria-expanded="true"><span data-i="shell.monitor"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="navItems" id="nav-monitor">
+        <div class="navit"><button data-v="overview"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span data-i="nav.overview"></span></button></div>
+        <div class="navit"><button data-v="topn"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" stroke-width="3"/></svg><span data-i="nav.topn"></span></button></div>
+        <div class="navit"><button data-v="traffic"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span data-i="nav.traffic"></span></button></div>
+        <div class="navit"><button data-v="records"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7"/></svg><span data-i="nav.records"></span></button></div>
+        <div class="navit"><button data-v="sankey"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h5c5 0 5-6 12-6M8 12c5 0 5 6 12 6"/><path d="M17 3l3 3-3 3M17 15l3 3-3 3"/></svg><span data-i="nav.sankey"></span></button></div>
+        <div class="navit"><button data-v="geo"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg><span data-i="nav.geo"></span></button></div>
+      </div>
+    </div>
+    <div class="navGroup" data-g="security">
+      <button type="button" class="navLabel" data-fold="security" aria-controls="nav-security" aria-expanded="true"><span data-i="shell.security"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="navItems" id="nav-security">
+        <div class="navit"><button data-v="threats"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M12 8v4M12 15.5h.01"/></svg><span data-i="nav.threats"></span></button></div>
+        <div class="navit"><button data-v="sandbox"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l8-4 8 4-8 4z"/><path d="M4 7v10l8 4 8-4V7"/><path d="M12 11v10"/></svg><span data-i="nav.sandbox"></span></button></div>
+        <div class="navit"><button data-v="tunnels"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19v-7a9 9 0 0 1 18 0v7"/><path d="M8 19v-7a4 4 0 0 1 8 0v7M2 19h20"/></svg><span data-i="nav.tunnels"></span></button></div>
+        <div class="navit"><button data-v="findings"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg><span data-i="nav.findings"></span><span class="badge crit" id="findBadge" hidden></span></button></div>
+      </div>
+    </div>
+    <div class="navGroup" data-g="finance">
+      <button type="button" class="navLabel" data-fold="finance" aria-controls="nav-finance" aria-expanded="true"><span data-i="shell.finance"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="navItems" id="nav-finance">
+        <div class="navit"><button data-v="ifaces"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10v4M11 10v4M15 10v4"/></svg><span data-i="nav.ifaces"></span></button></div>
+        <div class="navit"><button data-v="names"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="7" rx="1"/><rect x="4" y="14" width="16" height="7" rx="1"/><path d="M8 6.5h.01M8 17.5h.01M12 6.5h4M12 17.5h4"/></svg><span data-i="nav.names"></span></button></div>
+        <div class="navit"><button data-v="billing"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg><span data-i="nav.custbilling"></span></button></div>
+      </div>
+    </div>
+    <div class="navGroup" data-g="admin">
+      <button type="button" class="navLabel" data-fold="admin" aria-controls="nav-admin" aria-expanded="true"><span data-i="shell.admin"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="navItems" id="nav-admin">
+        <div class="navit"><button data-v="sources"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span data-i="nav.sources"></span><span class="badge" id="srcBadge" hidden></span></button></div>
+        <div class="navit"><button data-v="cleanup"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg><span data-i="nav.cleanup"></span></button></div>
+        <div class="navit"><button data-v="integrations"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0z"/><path d="M12 16v5"/></svg><span data-i="nav.integrations"></span></button></div>
+      </div>
+    </div>
     <div class="demo" id="demo" hidden></div>
   </nav>
+  <div class="pick"><select id="lang" aria-label="Language"></select><button type="button" id="theme"><i></i><span></span></button></div>
   <div class="foot">
     <div class="footrow">
     <button class="linkbtn" id="logout"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 8l-4 4 4 4M6 12h10"/></svg><span data-i="top.logout"></span></button>
@@ -48,7 +75,11 @@
 <div class="main">
   <header class="topbar">
     <div class="row1">
-      <h1 id="title"></h1>
+      <button type="button" class="btn" id="menuOpen" aria-controls="drawer" aria-haspopup="dialog">
+        <svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
+        <span class="vh" data-i="shell.menu" id="menuLabel"></span>
+      </button>
+      <h1 id="title" tabindex="-1"></h1>
       <label class="ifsel" id="ifselWrap" hidden><span data-i="if.picker"></span><select id="ifsel"></select></label>
       <div class="range" role="group" id="range"></div>
       <span class="refresh" id="refresh"></span>
@@ -67,7 +98,9 @@
     <section class="view" id="v-sankey"></section>
     <section class="view" id="v-geo"></section>
     <section class="view" id="v-threats"></section>
+    <section class="view" id="v-library"></section>
     <section class="view" id="v-records"></section>
+    <section class="view" id="v-tunnels"></section>
     <section class="view" id="v-names"></section>
     <section class="view" id="v-cleanup"></section>
     <section class="view" id="v-account"></section>
@@ -76,7 +109,7 @@
     <section class="view" id="v-geodb"></section>
     <section class="view" id="v-ssl"></section>
     <section class="view" id="v-integrations"></section>
-<section class="view" id="v-license"></section>
+    <section class="view" id="v-license"></section>
     <section class="view" id="v-help"></section>
     <section class="view" id="v-sandbox"></section>
     <section class="view" id="v-ifaces"></section>
@@ -99,11 +132,29 @@
   </form>
 </main>
 
+<dialog class="review" id="freezeReview" aria-labelledby="freezeTitle" aria-describedby="freezeNote">
+  <form method="dialog">
+    <h2 id="freezeTitle" data-i="st.title"></h2>
+    <dl>
+      <dt data-i="st.col_month"></dt><dd id="freezePeriod"></dd>
+      <dt>UTC</dt><dd id="freezeOffset"></dd>
+    </dl>
+    <p id="freezeNote" data-i="st.note"></p>
+    <div class="actions">
+      <button class="btn" value="cancel" data-i="range.cancel" autofocus></button>
+      <button class="primary" value="freeze" data-i="st.freeze"></button>
+    </div>
+  </form>
+</dialog>
 <div class="pop" id="pop" role="menu"></div>
 <div class="tip" id="tip"></div>
 <div class="toast" id="toast" role="status"></div>
+<script src="nav.js"></script>
 <script src="app.js"></script>
 <script src="limits.js"></script>
+<script src="ledger.js"></script>
+<script src="library.js"></script>
+<script src="trust.js"></script>
 <script src="billing/billing.js"></script>
 </body>
 </html>

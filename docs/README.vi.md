@@ -15,9 +15,10 @@ Một chương trình duy nhất, không phải cài thêm gì: không máy ch�
 
 Giao diện web và terminal bằng 16 ngôn ngữ.
 
-- **Cảnh báo lưu lượng (Enterprise, MSP):** email và webhook (JSON, WeCom, DingTalk, Feishu hoặc Slack) khi một trong các địa chỉ bận nhất tăng vọt hoặc giảm mạnh.
+- **Cảnh báo (Enterprise, MSP):** email hoặc tin nhắn tới WeCom, DingTalk, Feishu, Slack hoặc webhook JSON khi có mối đe dọa, vượt giới hạn lưu lượng, thiết bị ngừng gửi, đường truyền gần đầy, và khi một địa chỉ bận tăng vọt hoặc giảm mạnh.
+- **Phân tích đường hầm (Enterprise, MSP):** ai nói chuyện với ai bên trong VXLAN, GENEVE, GRE, L2TP và các đường hầm khác, qua dịch vụ nào.
 - **Báo cáo định kỳ (Enterprise, MSP):** báo cáo của ngày, tuần hoặc tháng trước qua email, vào một giờ đã chọn.
-- **Sao lưu lên S3:** traffic66 tự sao lưu lên Amazon S3 hoặc kho tương thích S3 mà không dừng; khi đặt cụm mật khẩu, mỗi bản sao lưu được mã hóa trước khi rời khỏi máy này.
+- **Sao lưu lên S3 (Standard, Enterprise, MSP):** traffic66 tự sao lưu lên Amazon S3 hoặc kho tương thích S3 mà không dừng; khi đặt cụm mật khẩu, mỗi bản sao lưu được mã hóa trước khi rời khỏi máy này.
 
 ## Bắt đầu nhanh
 
@@ -194,15 +195,18 @@ Trong giao diện web: **Trợ giúp** trên menu. Trên GitHub: [MANUAL.vi.md](
 | | Miễn phí | Standard | Enterprise | MSP |
 |---|---|---|---|---|
 | Thu thập flow, Tổng quan, TOP, chi tiết lưu lượng, bản ghi flow, đường đi flow, Địa lý & mạng, thông tin mối đe dọa, pcap ngoại tuyến | ✓ | ✓ | ✓ | ✓ |
-| Sao lưu lên S3 khi đang chạy (mã hóa tùy chọn trước khi rời khỏi máy này) | ✓ | ✓ | ✓ | ✓ |
 | Tài khoản | 3 | 10 | không giới hạn | không giới hạn |
 | Báo cáo và trang | dấu "traffic66 CHƯA ĐĂNG KÝ" | không có dấu | không có dấu | không có dấu |
 | Doanh nghiệp dùng thực tế | – (chỉ đánh giá, dưới 32 ngày) | ✓ | ✓ | ✓ |
-| Phát hiện, Hóa đơn (theo dòng sản phẩm, nhóm tính phí, nhóm IP hoặc IP đơn; giá phân vị 95 và lưu lượng kèm số tiền; xuất, báo cáo tháng), Đối chiếu giao diện, Danh mục tài sản | – | – | ✓ | ✓ |
-| Hóa đơn khách hàng (khách hàng, hợp đồng, hóa đơn đã chốt) và chi phí đường truyền (nhà cung cấp, liên kết, hợp đồng chi phí, biên lợi nhuận, bảng kê nhà cung cấp) | – | – | ✓ | ✓ |
-| Tài khoản chỉ đọc, biểu đồ nhúng, logo riêng | – | – | ✓ | ✓ |
+| Sao lưu lên S3 khi đang chạy (mã hóa tùy chọn trước khi rời khỏi máy này) | – | ✓ | ✓ | ✓ |
+| Đối chiếu giao diện, token API, đọc giao diện bằng SNMPv3, kho IP độc hại: tra cứu và cập nhật trực tuyến | – | ✓ | ✓ | ✓ |
+| Phát hiện, Hóa đơn (theo dòng sản phẩm, nhóm tính phí, nhóm IP hoặc IP đơn; giá phân vị 95 và lưu lượng kèm số tiền; xuất, báo cáo tháng), Danh mục tài sản | – | – | ✓ | ✓ |
+| Cảnh báo qua email và tới WeCom, DingTalk, Feishu hoặc Slack (mối đe dọa, giới hạn lưu lượng, thiết bị im lặng, đường truyền đầy), báo cáo định kỳ qua email | – | – | ✓ | ✓ |
+| Phân tích đường hầm (những gì chạy trong VXLAN, GRE, L2TP và các loại khác), danh sách thiết bị báo mỗi luồng hai lần | – | – | ✓ | ✓ |
+| Biểu đồ nhúng, logo riêng | – | – | ✓ | ✓ |
 | Đăng nhập bằng LDAP / Active Directory, syslog gửi tới SIEM | – | – | ✓ | ✓ |
-| Cảnh báo lưu lượng qua email và webhook, báo cáo định kỳ qua email | – | – | ✓ | ✓ |
+| Hóa đơn khách hàng (khách hàng, hợp đồng, hóa đơn đã chốt) và chi phí đường truyền (nhà cung cấp, liên kết, hợp đồng chi phí, biên lợi nhuận, bảng kê nhà cung cấp) | – | – | – | ✓ |
+| Tài khoản chỉ đọc cho khách hàng, mỗi tài khoản chỉ thấy lưu lượng của mình | – | – | – | ✓ |
 | Nhãn trắng (tên sản phẩm của bạn) | – | – | – | ✓ |
 | Giá | miễn phí | liên hệ | liên hệ | liên hệ |
 

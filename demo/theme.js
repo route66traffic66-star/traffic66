@@ -1,23 +1,28 @@
 // Applies the colour theme before the page is drawn, so it does not flash.
 // The choice is kept per browser; clicking the theme button goes to the next.
-// Black is the default: the pages are mostly charts, often on a wall screen.
+// New sessions start in light mode. Explicit wall-screen preferences survive upgrades.
 (function () {
   var THEMES = ['light', 'black', 'teal', 'orange', 'midnight'];
   // themes with a dark background get the logo with light lettering
   var DARK = {black: 1, midnight: 1};
   var OLD = {bright: 'light', dim: 'black', dark: 'black', auto: 'light', gray: 'light'};
   function get() {
-    var v = 'black';
-    try { v = localStorage.getItem('t66.theme') || 'black'; } catch (e) {}
+    var v = 'light';
+    try { v = localStorage.getItem('t66.theme') || 'light'; } catch (e) {}
     if (OLD[v]) { v = OLD[v]; try { localStorage.setItem('t66.theme', v); } catch (e) {} }
-    return THEMES.indexOf(v) < 0 ? 'black' : v;
+    return THEMES.indexOf(v) < 0 ? 'light' : v;
   }
   function apply(x) {
     if (x === 'light') document.documentElement.removeAttribute('data-theme');
     else document.documentElement.setAttribute('data-theme', x);
     // the built-in logo has light lettering on black
     var q = 'logo.svg?dark=' + (DARK[x] ? 1 : 0);
-    var set = function () { document.querySelectorAll('img.logo').forEach(function (i) { if (i.getAttribute('src').split('&')[0] !== q) i.src = q; }); };
+    var set = function () {
+      document.querySelectorAll('img.logo').forEach(function (i) {
+        var url = i.closest('aside') ? 'logo.svg?dark=1' : q;
+        if (i.getAttribute('src').split('&')[0] !== url) i.src = url;
+      });
+    };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', set); else set();
   }
   apply(get());

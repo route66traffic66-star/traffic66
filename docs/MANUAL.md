@@ -324,7 +324,7 @@ password, and a person in neither group are refused.
   accounts or the directory settings: those stay with the local `admin`.
 - If the licence ends, directory sign-in stops; local accounts and
   everything else keep working.
-- The forms of sign-in a program uses (API tokens, Basic auth) are for local
+- The forms of sign-in a program uses (API tokens, which need a licence, and Basic auth) are for local
   accounts.
 
 ## 4. Send flows from your devices
@@ -355,14 +355,30 @@ configuration; packets there but nothing in **Settings** means the local
 firewall or `-listen`. `traffic66 simulate -to 192.0.2.50` from another
 machine tests the path with simulated devices.
 
+### NetFlow v5 devices that report every flow twice
+
+A device set to export what enters and what leaves (`ip flow ingress` and
+`ip flow egress`, or both on every interface) reports each flow twice, and
+NetFlow v5 has no field that says which report is which: added up, the
+traffic is double. traffic66 recognises such a device by itself, from flows
+that arrive twice with the same packets, bytes and times, and counts each
+flow once; nothing has to be set. With sampling the two reports are samples of
+their own, and the traffic is the mean of the two. A device that goes over to
+exporting one direction is counted as before from then on. The device's line in **Settings** then
+names the interfaces whose flows come twice (Enterprise, MSP), so that you can
+turn one direction off and halve what the device exports. NetFlow v9 and IPFIX
+say the direction, and are counted by it.
+
 ## 6. Interfaces and counters
 
 Flow numbers are estimates (samples × sampling rate). **Interface check**
 compares them with the device's interface counters (sFlow counters, or SNMP
-via an `snmp` line in Names) and says why they differ: interfaces not
+via an `snmp` line in the inventory) and says why they differ: interfaces not
 sampled, the same traffic sampled twice, loss on the way, or an unknown
 sampling rate. Each interface has a bits/s and a packets/s chart, ingress
 green and egress blue, counters dashed.
+
+**SNMP.** sFlow devices send their counters along. NetFlow and IPFIX devices do not: for those the page shows **Read the counters over SNMP** (administrators, any licence). Enter the community or the SNMPv3 user, and the comparison starts after a few minutes. In the SNMP line under **Settings**, a click on a device changes or deletes it.
 
 On each row, **✎** sets a name and a short tag (such as *uplink*) and
 **☆** makes it the default interface (★), which the pages open on.
@@ -393,11 +409,39 @@ device 192.0.2.9       Branch firewall unsampled    # exports every packet
 iface  192.0.2.1 3     ISP uplink speed=1000000000 tag=uplink default
 host   10.10.3.27      Finance PC
 snmp   192.0.2.1       public                       # read counters over SNMPv2c
+snmp   192.0.2.2       v3:monitor:sha256:signpass:aes:hidepass   # over SNMPv3 (with any licence)
 snmp   192.0.2.9       s3cret  10.99.0.9:161        # other management address
 product Shop vip=203.0.113.10,203.0.113.11  # billed together (Enterprise, MSP)
+product Acme vip=198.51.100.0/23  # a customer with whole networks, up to 4,096 addresses
 ```
 
 Private ranges are always yours. Changes apply on **Save**, no restart.
+
+**The inventory page** (Enterprise, MSP) is the ledger of what you run, with a
+tab each for devices, interfaces and circuits, networks, addresses and product
+lines. Every row stands beside what the flows say about it: traffic, when it
+was last seen, how many addresses of a network are in use, and the 95th
+percentile of an interface over 30 days against its speed or committed rate.
+Each is marked as having traffic, having none, **not registered** (it sends
+traffic and nobody wrote it down; devices and interfaces can be registered all
+at once), or having **unexpected traffic** (it is marked planned, spare or
+retired). Networks and addresses are compared with the last 7 days, devices and
+interfaces with the last day.
+
+A row opens to edit it. Beside the name it can hold where the device stands
+(site, room, rack, rack unit and height), vendor, model and serial number, the
+carrier, circuit ID and committed rate of an interface, a VLAN, an owner, a
+status and a note. **Rack** draws the devices in their racks. A device's SNMP
+community is entered with the device and never shown again. **Export** writes a
+tab as CSV and **Import** reads one back: it first shows what would be added,
+changed or refused, and then does all of it or nothing. **Changes** lists who
+changed what and when, and each row has its own history. When two people edit
+the same row, the second is told instead of overwriting the first.
+
+All of it is kept in `inventory.txt` as attributes on the same lines
+(`device 192.0.2.1 Core router site=HQ rack=A03 u=38 serial=X-1`); a space in a
+value is written as `_`, an underscore as `%5F`, and a remark follows a `#`
+that stands alone. The history is kept beside it in `inventory.txt.history`.
 
 Countries/Regions and networks (AS) work out of the box with DB-IP's free Lite
 databases ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), "IP
@@ -426,11 +470,15 @@ online**, **Copy**.
 | Flow paths | Host → application → country/region, or client → service → server, or by network |
 | Interface check | Every interface over time against its counters; names, tags, the default |
 | Flow records | The individual flows, live every 5 seconds or for any time range |
+| Tunnels | What runs inside tunnels ([below](#tunnels)); Enterprise and MSP licences |
 | Findings, Threat intel | What needs attention ([below](#findings)); traffic with listed addresses |
 | Geo & networks | A world map by country/region, networks (AS) over time |
-| Integrations | Findings sent to a syslog collector ([below](#sending-findings-to-a-collector)) and links for other platforms; Enterprise and MSP licences |
-| Settings | Tabs: **Settings** (devices, sampling, loss, SNMP, databases), **Inventory** (names), **Account**, **Registration & purchase** (installation number, licence, logo) |
+| Integrations | Findings sent to a syslog collector ([below](#sending-findings-to-a-collector)) and links for other platforms, traffic limits, alerts, the scheduled report (Enterprise, MSP); read-only customer accounts (MSP) |
+| Inventory | Devices, interfaces and circuits, networks, addresses and product lines beside their traffic; racks, import and export, history of changes |
+| Settings | Tabs: **Settings** (devices, sampling, loss, SNMP, databases), **Account**, **Registration & purchase** (installation number, licence, logo) |
 | Offline pcap analysis, Data cleanup | Capture files ([below](#9-offline-pcap-terminal-ui-local-capture)); deleting old data |
+
+The menu is grouped by purpose; pages your licence does not open have a lock and stand last. A click on a group's name folds it, **Collapse all** folds every group, and the star beside a page puts it under **Favourites** at the top, which always stays open. The browser remembers this for each user. On a phone the menu has Overview, TOP, Traffic details, Threat intel and Findings; everything else is for a computer.
 
 Above the pages: **Interface** (all, or one sampled interface; the traffic
 pages then show only traffic through it), the time range (15 or 30 minutes, 1,
@@ -455,6 +503,20 @@ detail is kept.
 
 ![Overview in Chinese](images/overview-zh.png)
 
+### Tunnels
+
+A tunnel hides who is talking: from outside, a whole site or a whole virtual
+network is one conversation between two addresses. Where the device sends
+sampled packet headers (sFlow) or traffic66 captures locally, it reads what
+is inside VXLAN, GENEVE, GRE, L2TP, IP-in-IP, GTP-U and other tunnels as well
+(Enterprise, MSP). The page shows how much of the traffic is carried in
+tunnels, over time and by tunnel (its two ends, its kind, and its VNI, key or
+session) or by the service inside, the hosts and services inside, and their
+conversations. **Look inside** on a tunnel narrows the page to it. NetFlow and
+IPFIX records name the outer addresses only, and encrypted tunnels (IPsec,
+WireGuard) cannot be read; both are counted as ordinary traffic. The traffic
+inside is part of what the tunnel carries, and is never counted a second time.
+
 ### Findings
 
 Checked every 5 minutes over the last 10; something lasting an hour is one
@@ -462,13 +524,19 @@ growing finding.
 
 | Finding | Meaning |
 |---|---|
-| Scan, port scan | Small probes to many hosts on one port, or many ports of one host |
-| Password guessing | Many short connections to a login service |
+| Scan, port scan | Small probes to many hosts on one port, or many ports of one host; on UDP, many hosts of which hardly any answers |
+| Password guessing | Many short connections to a login service; not from a host that uses the same database every day |
 | Lateral movement | File sharing or remote administration to internal hosts that never offered it before |
 | Unusual upload | 100 MB in 10 minutes to a new address, three times what came back |
-| Flood | 20,000+ small packets/s to one address, ten times its usual rate |
+| Flood | 20,000+ small packets/s (ICMP of any size) to one address, ten times its usual rate; for ICMP and unanswered connection attempts one minute at that rate and half the usual rate is enough. Or 100 Mbit/s of UDP that the address does not answer, from many senders or to many ports, five times its usual UDP; this needs both directions in the data. Or one of your own hosts sending somebody 50 pings/s or 1,000 unanswered connection attempts/s for a minute |
+| Check-ins | Small connections to one outside address as regular as a timer. Often a program that refreshes something, so low at first; medium after an hour, high when the same host also scans, guesses passwords or shows another sign. Not reported for sites that five or more of your hosts use |
 | Threat list | Traffic with a listed address |
 | Country/region policy | Traffic with a country/region set in **Settings → Intelligence sources**; a connection from there counts once the internal host answers it (Enterprise, MSP) |
+| Device silent | Nothing at all has come from a device for 10 minutes, or for three times its longest pause of late when that is longer. It has to have been heard for an hour before. "Device sending again" follows, with how long it was silent. When no device is heard at all, the finding says to look at this server's network first |
+| Link nearly full | Two readings in a row, ten minutes, at 80 % of an interface's speed or more, high from 95 %. It is read from the interface counters (SNMP or sFlow), not from the flows, and needs the speed: the device's own, or `speed=` on the interface's line. "Link relieved" follows once it is 10 points under the limit |
+
+The last two belong to the Enterprise and MSP licences; the 10 minutes and the
+80 % are set with the [alerts](#alerts).
 
 From inside your network they are high, from the internet low. **Dealt
 with** closes a finding, **Not a problem** silences it for good. Lateral
@@ -478,11 +546,32 @@ sampling.
 
 **Traffic limits (Enterprise, MSP).** Add `watch` lines to the inventory to be told when a product line or one address leaves its limits: `watch Shop min=20M drop=50% for=10m`, `watch 203.0.113.10 dir=in max=2G`. The name is a product line or an address; `max` and `min` are bits per second (with k, M or G); `surge` and `drop` are percentages above or below the usual for that time (see below); `dir` is `in`, `out` or `total` (the default); `for` is how many minutes the limit must hold, 5 to 60 (default 10). Each broken limit is one finding (high for a floor or a drop, medium for a ceiling or a surge), sent to the collector like the others, and a "back within limits" finding follows when it recovers. Nothing is said while no flows arrive at all. A surge or a drop is judged against the median of the same time in the last four weeks (at least one earlier week is needed, and a baseline of at least 100 kbit/s). A finding names who the traffic was with (the addresses and ports that grew or fell most), stays one finding while the limit is broken, and is closed only once the traffic has been clear of it with a 10 % margin; the "back within limits" finding states how long it lasted and the peak. The Traffic limits tab of the Integrations page shows the state of each rule, suggests limits from the last 30 days, and tries a limit on the last 7 days (Test) before you add it.
 
-**Mail and webhook alerts (Enterprise, MSP).** The Traffic alerts tab of the Integrations page watches the busiest single addresses by itself and sends a mail and a webhook when one of them jumps or falls sharply, and nothing else. The addresses watched are the product VIPs (the `vip=` addresses of `product` lines) whose busiest hour in the last 7 days reached about the threshold (default 3 Gbit/s); they are picked again once a day, busiest first, at most 200. Each is judged as a surge or drop rule: against the median of the same time in the last four weeks, so an address busy by day and quiet at night is judged only at the times it is usually above the threshold. The defaults are a surge of 100 %, a drop of 50 %, held for 10 minutes; all four values can be changed. At most 30 messages are sent an hour (changeable); alerts beyond that are counted and summed up in one message when the hour allows. No message is sent on recovery. A drop is not reported while a device that usually exports at that time (at least 1 % of the traffic in the same hours a week earlier) sends no records at all, so a stopped exporter does not look like falling traffic. An address with its own `watch` line is left to that line. Mail goes through your SMTP server (TLS, STARTTLS or none, with or without a login); the webhook posts JSON, or the text message of WeCom, DingTalk, Feishu or Slack (DingTalk with signing is not supported; use its keyword or IP security setting). **Test** sends one message both ways. The settings are kept in `notify.json` in the data directory, readable only by the service user, since it holds the SMTP password. Read with an API token, the settings show the webhook's host only, and an error sending to it names the host only, since a chat webhook's address carries its key. A cloud machine's metadata address (169.254.169.254 and the rest of 169.254.0.0/16, fd00:ec2::254, 100.100.100.200) is refused as the mail server or the webhook, also when a name leads there, and a webhook that answers with a redirect has its answer taken as the result: the redirect is not followed. Messages are in English.
+<a id="alerts"></a>**Alerts (Enterprise, MSP).** The Alerts tab of the Integrations page sends a mail, a message to a chat group, or both, when something needs attention. You choose what:
 
-**Scheduled report by email (Enterprise, MSP).** The Scheduled report tab of the Integrations page mails the report page of the previous day, week (Monday to Sunday) or month at a chosen hour of the server's clock, through the mail server set on the Traffic alerts tab, to its own recipients or, when none are given, to those of the alerts. The mail is plain text: the total, average, peak and 95th percentile of the traffic, the flows and internal hosts, the 95th percentile of the 20 busiest interfaces, the top hosts, applications and countries/regions, and the number of findings by severity. The first report after turning it on is the next whole period's. A report that could not be sent is tried again half an hour later, and one that fell due while traffic66 was stopped is sent when it starts again, the latest period only. **Send the latest now** sends the last whole period at once. The settings are kept in `report-mail.json` in the data directory.
+- **Threats and unusual behaviour:** the findings above, high ones only, from medium up, or all. A finding that becomes more severe is sent again.
+- **A device has stopped sending**, after the number of minutes given (10; 5 to 1440).
+- **A link is nearly full**, from the percentage given (80; 50 to 100).
+- **Traffic limit broken:** the `watch` lines of the inventory, as above.
+- **The traffic of a busy address suddenly rises or falls.** The addresses are the product VIPs (the `vip=` addresses of `product` lines) whose busiest hour in the last 7 days reached about the threshold (default 3 Gbit/s); they are picked again once a day, busiest first, at most 200. Each is judged against the median of the same time in the last four weeks, so an address busy by day and quiet at night is judged only at the times it is usually above the threshold. The defaults are a rise of 100 %, a fall of 50 %, held for 10 minutes. A fall is not reported while a device that usually exports at that time (at least 1 % of the traffic in the same hours a week earlier) sends no records at all, so a stopped exporter does not look like falling traffic. An address with its own `watch` line is left to that line.
+- **That it is over:** when a limit, a device or a link is back to normal.
+
+What is found within a few seconds goes out as one message, the most severe first. At most 30 messages are sent an hour (changeable); what is beyond that is counted and summed up in one message when the hour allows. Messages are written in the language chosen (any of the 16), with times in the time zone of the browser the settings were saved from, names from the inventory, and a link to the Findings page when the address of traffic66 is given.
+
+Mail goes through your SMTP server (TLS, STARTTLS or none, with or without a login). The webhook sends the text message of WeCom, DingTalk, Feishu or Slack, or plain JSON with every finding and its evidence. **Signing secret:** the one a DingTalk or Feishu robot shows when its signature check is on; with plain JSON, each request carries `X-Traffic66-Timestamp` (seconds) and `X-Traffic66-Signature`, the base64 of HMAC-SHA256 with the secret over the timestamp, a line feed and the body. **Test** saves the settings and sends one message both ways. The settings are kept in `notify.json` in the data directory, readable only by the service user, since it holds the SMTP password and the secret; neither is ever shown again. Read with an API token, the settings show the webhook's host only, and an error sending to it names the host only, since a chat webhook's address carries its key. A cloud machine's metadata address (169.254.169.254 and the rest of 169.254.0.0/16, fd00:ec2::254, 100.100.100.200) is refused as the mail server or the webhook, also when a name leads there, and a webhook that answers with a redirect has its answer taken as the result: the redirect is not followed. Settings saved before 2.33 go on sending what they sent, the rises and falls of busy addresses, until you choose more.
+
+**Scheduled report by email (Enterprise, MSP).** The Scheduled report tab of the Integrations page mails the report page of the previous day, week (Monday to Sunday) or month at a chosen hour of the server's clock, through the mail server set on the Alerts tab, to its own recipients or, when none are given, to those of the alerts. The mail is plain text: the total, average, peak and 95th percentile of the traffic, the flows and internal hosts, the 95th percentile of the 20 busiest interfaces, the top hosts, applications and countries/regions, and the number of findings by severity. The first report after turning it on is the next whole period's. A report that could not be sent is tried again half an hour later, and one that fell due while traffic66 was stopped is sent when it starts again, the latest period only. **Send the latest now** sends the last whole period at once. The settings are kept in `report-mail.json` in the data directory.
 
 ![Findings: every step of an attack, found through 1:4096 sFlow sampling](images/findings.png)
+
+### Malicious addresses
+
+traffic66 comes with a library of about 150,000 addresses that public blacklists name for attacks, and the exits of the Tor network. Traffic with an address on three blacklists or more is marked on **Threat intel** and in the flow records, in every edition. A host of yours that connected to one and got an answer is a finding (Enterprise, MSP): low, or medium for a hijacked network. Connections coming in from one are not, since every public address is tried by them all day. Trusted addresses are never marked.
+
+With any licence, **Threat intel → Malicious IPs** looks addresses up: a whole address, a network (`185.220.101.0/24`), a range (`192.0.2.10-192.0.2.40`), part of an address (at least 3 characters, `*` for anything), an AS number or the name of an organisation. Your own lists are searched as well. The answer says how many blacklists an address is on, whose it is, and what traffic it had in your network in the last 30 days.
+
+Addresses change hands, so after 90 days without an update the library marks nothing and only answers searches. On the same page an administrator can update it (**Update online**; nothing is downloaded otherwise), clear it, which an upgrade does not undo, or restore the data that came with the program. An update also fetches the hijacked networks from Spamhaus DROP. The data that comes with the program is in the public domain: [IPsum](https://github.com/stamparm/ipsum) and the exit list of the Tor Project. Updating online needs a licence, any of them; without one, new versions of the program bring new data.
+
+**An address marked wrongly.** An administrator clicks **Trust this IP** beside the mark — on **Threat intel**, in the flow records, on a finding or in the library — and gives the reason. From then on no list marks the address, not even after an update; the marks it already has are no longer shown, and findings about nothing but it are closed. The library itself cannot be edited. **Settings → Intelligence sources** lists the trusted addresses with the reason, who added them and when, and **Withdraw** there brings the marks back. An address of your own is another matter: it is on a blacklist because others saw attacks from it, so check the host first. **Threat intel** names your own public addresses that are on blacklists; their traffic is not marked for it.
 
 ### Traffic statistics and read-only accounts
 
@@ -501,11 +590,11 @@ Already frozen statements are unchanged.
 
 **Pricing.** A product line can carry its price on its inventory line, and the Billing page then shows amounts beside the volumes: accrued this period, a forecast to the period's end, and the previous period's bill. `product Public web vip=203.0.113.5 billing=95 commit=300Mbps price=3000/Mbps` bills the 95th percentile of 5-minute samples — the highest 5% of the month set aside, each sample reading the higher of inbound and outbound (`dir=max`, the default; `dir=in`, `dir=out` and `dir=sum` are the others) — with the commit as the floor that is always billed. `product Shop vip=203.0.113.10 billing=volume included=1TB price=10/GB` bills total volume (`dir` defaults to in+out), the included allowance free and the rest per GB. `tiers=10TB:10,50TB:8,*:6` (volume) or `tiers=100Mbps:3000,*:2000` (95th) prices the overage in bands instead of one price. `pool All services members=Shop,Public_web billing=95 commit=500Mbps price=2500/Mbps` bills several product lines and single addresses as one: the samples are merged first, then the figure is taken, and the commit or allowance is shared; a member's name writes a space as `_`, and member lines show no amount of their own, so nothing is billed twice. `currency ¥` (or `currency $ 2`) says how amounts are written; yen with no decimals is the default. Five-minute samples are kept only for priced objects, for 13 months; a line with no billing fields shows volumes and its 95th percentile, and no amount is guessed for it.
 
-**Customer billing.** The Customer billing page (in the navigation, with the Enterprise and MSP licences) bills customers by contract. A customer has a currency, a tax rate and a time zone; a contract names the products it bills, its start and end, the day a cycle starts, and its lines: a measure (95th percentile, peak, average or total volume), a direction, a unit, a minimum, price tiers, fixed fees and discounts. A cycle can be previewed while it runs. Once it has ended it is frozen: the invoice, with the measurements behind it, is written once with a SHA-256 and never changed; a correction is a new version, a withdrawal a void, both with a reason. An invoice that rests on incomplete measurements is frozen only on request, with a reason that stays with it. The audit log chains every change, and the page checks the chain and every file. Invoices export as CSV or JSON and print as an A4 page. Everything is kept in the `billing` folder of the data directory and goes into a backup.
+**Customer billing (MSP).** The Customer billing page bills customers by contract. A customer has a currency, a tax rate and a time zone; a contract names the products it bills, its start and end, the day a cycle starts, and its lines: a measure (95th percentile, peak, average or total volume), a direction, a unit, a minimum, price tiers, fixed fees and discounts. A cycle can be previewed while it runs. Once it has ended it is frozen: the invoice, with the measurements behind it, is written once with a SHA-256 and never changed; a correction is a new version, a withdrawal a void, both with a reason. An invoice that rests on incomplete measurements is frozen only on request, with a reason that stays with it. **Billing desk** opens the page: the cycles that are ready to be billed, one by one or all at once, what the running ones have come to so far, and the invoices waiting to be paid or overdue. Payments are recorded on the invoice, in parts if need be. Your company name, tax number and bank account are entered once under **Your billing details** and printed on every invoice issued from then on. The audit log chains every change, and the page checks the chain and every file. Invoices export as CSV or JSON, with the 5-minute measurements on request, and print as an A4 page. Everything is kept in the `billing` folder of the data directory and goes into a backup.
 
-**Upstream cost.** Administrators see a second row of tabs on the same page for what the bandwidth costs: **Suppliers**, **Links**, **Cost contracts**, **Statements**, **Margin** and an **Audit** log of their own. A link is one interface of one device — an upstream's port, an exchange port. A supplier contract names links where a customer contract names products, and is priced with the same rules (measure, direction, minimum, tiers, fees, discounts) from the link's measured rates; its cycles are previewed, frozen, corrected and voided like invoices, and a frozen one shows a chart of the measured rates with the percentile mark. For this the interface counters are kept as 5-minute rates for 13 months; a 5-minute interval the counters covered for less than half (the poller was down, a counter reset) is not used as a measurement. **Supplier statements:** the bill the supplier sent for a cycle can be recorded beside the one worked out here, and the difference is shown in money and percent (green under 1%, amber under 5%). **Margin** takes a day and, for each contract's cycle that contains it, sets the customers' revenue against the suppliers' cost; the cost is shared among the customers by the traffic each carried, and cost that no customer's traffic carried is shown as not allocated. Amounts are added in the first supplier's currency; an amount in another currency is listed apart, not converted. All of it is kept in the `cost` folder of the data directory and goes into a backup; it needs the Enterprise or MSP licence, like customer billing.
+**Upstream cost (MSP).** Administrators see on the same page, under **Cost & margin**, what the bandwidth costs: the margin, the suppliers with their contracts and statements, and the links; the audit log has a part of its own for suppliers. A link is one interface of one device — an upstream's port, an exchange port. A supplier contract names links where a customer contract names products, and is priced with the same rules (measure, direction, minimum, tiers, fees, discounts) from the link's measured rates; its cycles are previewed, frozen, corrected and voided like invoices, and a frozen one shows a chart of the measured rates with the percentile mark. For this the interface counters are kept as 5-minute rates for 13 months; a 5-minute interval the counters covered for less than half (the poller was down, a counter reset) is not used as a measurement. **Supplier statements:** the bill the supplier sent for a cycle can be recorded beside the one worked out here, and the difference is shown in money and percent. **Margin** takes a month and, for each contract's cycle in it, sets the customers' revenue against the suppliers' cost; the cost is shared among the customers by the traffic each carried, and cost that no customer's traffic carried is shown as not allocated. Amounts are added in the first supplier's currency; an amount in another currency is listed apart, not converted. All of it is kept in the `cost` folder of the data directory and goes into a backup; it needs the Enterprise or MSP licence, like customer billing.
 
-Under **Integrations** the administrator can give a business a read-only account bound to one VIP or product line. It signs in like any other account but sees only that object's traffic statistics: a window of at most 14 days, at most 60 queries a minute, no other page and no changes. It cannot change its own password; the administrator resets it. It can export its own figures and download its own line's frozen statements; the server narrows every answer to the bound object, whatever grouping is asked for.
+With an MSP licence the administrator can, under **Integrations**, give a customer or a business a read-only account bound to one VIP or product line. It signs in like any other account but sees only that object's traffic statistics: a window of at most 14 days, at most 60 queries a minute, no other page and no changes. It cannot change its own password; the administrator resets it. It can export its own figures and download its own line's frozen statements; the server narrows every answer to the bound object, whatever grouping is asked for.
 
 ## 9. Offline pcap, terminal UI, local capture
 
@@ -618,18 +707,6 @@ first if it is still sending.
 Cleanup removes flow data only: the billing figures and the upstream cost
 samples are kept.
 
-### Device locations
-
-A tab of the inventory page. A picture of where the flows come from: for every device that sends flows,
-the room and rack it stands in, and for each of its ports the carrier and
-circuit ID it goes out to. Devices and ports appear by themselves from the
-flows; click Edit to type in the device's room and rack and every port's carrier and circuit in one form. It is filled
-in once and kept in `inventory.txt` beside the names
-(`device 192.0.2.1 Core router room=Room_1 rack=A03`,
-`iface 192.0.2.1 3 Uplink isp=China_Telecom circuit=SH-12345`; a space is
-written as `_`). Nothing is looked up in it. Everyone signed in sees it; the
-administrator edits it.
-
 ### Licence
 
 Offered under two standard licences: the [PolyForm Noncommercial License 1.0.0](../LICENSE.md) for noncommercial use (personal use, schools, charities, research, government) and the [PolyForm Free Trial License 1.0.0](../LICENSE-FREE-TRIAL.md) for a company's evaluation of less than 32 days ([LICENSING.md](../LICENSING.md)). Every other use, production use by a company included, needs a commercial licence. The foot of each page shows the installation number; send it to the author, and put the `license.json` you get back in the data directory. Contact: <route66traffic66@gmail.com>.
@@ -639,7 +716,7 @@ purchase**, paste the contents of `license.json` or choose the file, then
 **Install**. It is checked before anything is written; a refused licence says
 why.
 
-**Editions.** Standard takes the evaluation mark off and makes production use lawful; it also allows 10 accounts. Enterprise adds the Findings, Traffic statistics, Interface check and Inventory pages, read-only accounts, embedded charts, a logo of your own, syslog output and LDAP / AD sign-in. MSP adds white labelling. Local web accounts: 3 when unregistered, 10 with Standard, any number with Enterprise and MSP; read-only accounts and LDAP / AD sign-ins are not counted.
+**Editions.** Standard takes the evaluation mark off and makes production use lawful; it also allows 10 accounts. Standard also opens the Interface check page, backups to S3, API tokens, SNMPv3, and the search and online update of the library of malicious addresses. Enterprise adds the Findings, Tunnels, Billing and Inventory pages, the alerts and the scheduled report, the list of devices that report every flow twice, embedded charts, a logo of your own, syslog output and LDAP / AD sign-in. MSP adds customer billing and upstream cost, read-only accounts for customers, and white labelling. Collection and the numbers are the same in every edition. When a licence ends, what it opened closes: a customer's read-only account signs in but finds a note in place of its figures, tokens rest until there is a licence again, an SNMPv3 device is no longer read and its line in **Settings** says why. Backups to S3 go on, so that the end of a licence never costs you your data. Local web accounts: 3 when unregistered, 10 with Standard, any number with Enterprise and MSP; read-only accounts and LDAP / AD sign-ins are not counted.
 
 **White label.** With a licence that grants it (MSP, or added to another licence), an administrator can show the installation under the customer's own product name and help address: **Registration & purchase → White label**. Everyone but the administrators then sees that name instead of traffic66 — in the pages, the browser title, embedded charts and exported file names; without an uploaded logo the name is the logo — and no longer sees the version, the licence or this manual. The program, its options, files, log and metric names keep theirs, so scripts and monitoring are unaffected. If the licence ends, traffic66 is shown again; the name is kept for when it returns.
 
@@ -670,7 +747,7 @@ UI on this machine (`-addr 127.0.0.1:8066`) behind `caddy reverse-proxy
 --from traffic66.example.com --to 127.0.0.1:8066`, or reach it over an SSH
 tunnel. What is worth avoiding is plain HTTP on every
 interface, which sends the password and the session cookie across the
-network in the clear. Allow the UDP ports only from your devices. SNMP communities are stored in clear text; use read-only ones.
+network in the clear. Allow the UDP ports only from your devices. SNMP communities and SNMPv3 passwords are stored in clear text in the inventory file, which only its owner can read; use read-only ones. An SNMPv2c community also crosses the network in clear text: prefer SNMPv3 where the device has it.
 
 HTTPS can also be switched on in the page: **Settings → SSL Certificate**. A self-signed certificate (made here, kept for a year, renewed by itself) and an uploaded certificate are free on every installation; automatic Let's Encrypt certificates are a registered feature. The same port then answers both HTTP and HTTPS, and HTTP can be redirected to HTTPS. Automatic certificates need this server reachable from the public internet: the domain must resolve to it, and ports 80 and 443 must reach it (forward them if it sits behind NAT) — without that the authority cannot check the domain, so use a self-signed or uploaded certificate instead. Switching HTTPS off in the page removes the stored certificate and key. When the `-tls` flags are given they win, and the page only reports the certificate in use. A fresh installation starts on HTTPS with a self-signed certificate; switch to plain HTTP in Settings → SSL Certificate, or start with `-http` to force plain HTTP for that run. An existing installation keeps its current scheme when it upgrades.
 
@@ -713,7 +790,7 @@ systemctl start traffic66
 
 **Backup.** With traffic66 stopped, `traffic66 backup` writes the data directory as one `.tar.gz` with a SHA-256 for every file, and reads it back before keeping it. `-no-raw` leaves out the flow detail, which is most of the size; the summaries, and so past totals and billing figures, stay in the database. `traffic66 restore -check FILE` checks a snapshot at any time. `traffic66 restore FILE` restores it into the default data directory when it is empty (add `-data DIR` only for a custom directory); with `-force` a directory that holds something is moved aside, never deleted. Keep snapshots on another disk or machine.
 
-**Backup to S3 while running.** With `-s3-bucket`, traffic66 backs itself up to Amazon S3, or to an S3-compatible store with `-s3-endpoint` (most self-hosted ones also want `-s3-path-style`), without stopping: the database is copied as it was at one moment while collection goes on, and the copy is sent with the small files (users, licence, billing, certificates) as one `.tar.gz`. Each flow file is sent once; a later backup names the files it already holds instead of sending them again, so after the first one a backup sends the database and the hours sealed since. The copy of the database needs about its size free on the data disk for the length of a backup, on top of what the disk guard keeps free (`-min-free`); without that room the backup is not started. Backups are counted from the newest one in the bucket, so a restart does not put one off; a start never takes one by itself, so one that is overdue waits a whole `-s3-every` from the start, and one that failed is tried again after half an hour. Each installation needs a folder of its own (`-s3-prefix`): a backup into a folder whose latest backup is another installation's is refused. The credentials come from `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (and `AWS_SESSION_TOKEN` for temporary ones). By default a backup is taken once a day and the newest 30 are kept: `-s3-every` changes how often (`0` takes none), and `-s3-keep N` keeps the newest N (`0` keeps all); older ones are deleted, and with them every object no backup kept needs. Flow files in the archive directory are not sent unless `-s3-archive` is given; a restore then puts them in the folder `archive` of the data directory, where traffic66 finds them. A backup holds what the data directory holds, unencrypted: the password hashes, the licence, the SMTP password and webhook of the alerts, and the private key of the HTTPS certificate among them; use a bucket only this installation can read, with encryption at rest, and an `https://` endpoint (with a plain `http://` endpoint on another machine, the start and `traffic66 restore` warn that the backups cross the network unencrypted). `-s3-sse AES256` has the store encrypt each backup with keys it manages, `-s3-sse aws:kms` with a KMS key (`-s3-sse-kms-key`, or the account's default); without it the bucket's default applies, which on Amazon S3 is AES256. A self-hosted store refuses these unless it has encryption set up. Set `TRAFFIC66_S3_PASSPHRASE` and traffic66 encrypts each backup on this machine before sending it (AES-256-GCM, with a key made from the passphrase), so the store holds nothing it can read; only the list of a backup's files stays readable. Once a folder holds encrypted backups, a backup without the passphrase, or with another, is refused, and `traffic66 restore` needs the same variable. Keep the passphrase somewhere other than this machine: without it the backups cannot be restored. Turning encryption on sends every flow file once more, encrypted. `traffic66 restore -s3-bucket BUCKET -s3-list` lists the backups; `traffic66 restore -s3-bucket BUCKET` restores the newest (`-s3-backup NAME` another) into an empty data directory, checking every file against its SHA-256 before anything is moved into place.
+**Backup to S3 while running (Standard, Enterprise, MSP).** With `-s3-bucket`, traffic66 backs itself up to Amazon S3, or to an S3-compatible store with `-s3-endpoint` (most self-hosted ones also want `-s3-path-style`), without stopping: the database is copied as it was at one moment while collection goes on, and the copy is sent with the small files (users, licence, billing, certificates) as one `.tar.gz`. Each flow file is sent once; a later backup names the files it already holds instead of sending them again, so after the first one a backup sends the database and the hours sealed since. The copy of the database needs about its size free on the data disk for the length of a backup, on top of what the disk guard keeps free (`-min-free`); without that room the backup is not started. Backups are counted from the newest one in the bucket, so a restart does not put one off; a start never takes one by itself, so one that is overdue waits a whole `-s3-every` from the start, and one that failed is tried again after half an hour. Each installation needs a folder of its own (`-s3-prefix`): a backup into a folder whose latest backup is another installation's is refused. The credentials come from `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (and `AWS_SESSION_TOKEN` for temporary ones). By default a backup is taken once a day and the newest 30 are kept: `-s3-every` changes how often (`0` takes none), and `-s3-keep N` keeps the newest N (`0` keeps all); older ones are deleted, and with them every object no backup kept needs. Flow files in the archive directory are not sent unless `-s3-archive` is given; a restore then puts them in the folder `archive` of the data directory, where traffic66 finds them. A backup holds what the data directory holds, unencrypted: the password hashes, the licence, the SMTP password and webhook of the alerts, and the private key of the HTTPS certificate among them; use a bucket only this installation can read, with encryption at rest, and an `https://` endpoint (with a plain `http://` endpoint on another machine, the start and `traffic66 restore` warn that the backups cross the network unencrypted). `-s3-sse AES256` has the store encrypt each backup with keys it manages, `-s3-sse aws:kms` with a KMS key (`-s3-sse-kms-key`, or the account's default); without it the bucket's default applies, which on Amazon S3 is AES256. A self-hosted store refuses these unless it has encryption set up. Set `TRAFFIC66_S3_PASSPHRASE` and traffic66 encrypts each backup on this machine before sending it (AES-256-GCM, with a key made from the passphrase), so the store holds nothing it can read; only the list of a backup's files stays readable. Once a folder holds encrypted backups, a backup without the passphrase, or with another, is refused, and `traffic66 restore` needs the same variable. Keep the passphrase somewhere other than this machine: without it the backups cannot be restored. Turning encryption on sends every flow file once more, encrypted. `traffic66 restore -s3-bucket BUCKET -s3-list` lists the backups; `traffic66 restore -s3-bucket BUCKET` restores the newest (`-s3-backup NAME` another) into an empty data directory, checking every file against its SHA-256 before anything is moved into place.
 
 To roll back, stop traffic66 and put back the old program and restore the backup. A version never guesses at data written in a newer format: it stops with a message naming the version that wrote it. Start it with another `-data` directory, or go back to the newer version. Each start logs when the data was last written by another version.
 

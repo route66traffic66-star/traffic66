@@ -15,9 +15,10 @@ Un solo programa, nada más que instalar: sin servidor de base de datos, sin Doc
 
 Interfaz web y de terminal en 16 idiomas.
 
-- **Alertas de tráfico (Enterprise, MSP):** correo y webhook (JSON, WeCom, DingTalk, Feishu o Slack) cuando una de las direcciones con más tráfico sube o baja bruscamente.
+- **Alertas (Enterprise, MSP):** un correo o un mensaje a WeCom, DingTalk, Feishu, Slack o un webhook JSON ante amenazas, límites de tráfico superados, un equipo que deja de enviar, un enlace casi lleno y la subida o bajada brusca de una dirección con mucha carga.
+- **Análisis de túneles (Enterprise, MSP):** quién habla con quién dentro de VXLAN, GENEVE, GRE, L2TP y otros túneles, y con qué servicios.
 - **Informes programados (Enterprise, MSP):** el informe del día, la semana o el mes anterior por correo, a una hora elegida.
-- **Copia de seguridad a S3:** traffic66 se respalda en Amazon S3 o en un almacenamiento compatible con S3 sin detenerse; con una frase de contraseña, cada copia se cifra antes de salir de esta máquina.
+- **Copia de seguridad a S3 (Standard, Enterprise, MSP):** traffic66 se respalda en Amazon S3 o en un almacenamiento compatible con S3 sin detenerse; con una frase de contraseña, cada copia se cifra antes de salir de esta máquina.
 
 ## Inicio rápido
 
@@ -194,15 +195,18 @@ En la interfaz web: **Ayuda** en el menú. En GitHub: [MANUAL.es.md](MANUAL.es.m
 | | Gratis | Standard | Enterprise | MSP |
 |---|---|---|---|---|
 | Recogida de flujos, Resumen, TOP, detalle del tráfico, registros de flujo, rutas de flujo, Geo y redes, inteligencia de amenazas, pcap sin conexión | ✓ | ✓ | ✓ | ✓ |
-| Copia de seguridad a S3 en funcionamiento (cifrado opcional antes de salir de esta máquina) | ✓ | ✓ | ✓ | ✓ |
 | Cuentas | 3 | 10 | ilimitadas | ilimitadas |
 | Informes y páginas | marca «traffic66 SIN REGISTRAR» | sin marca | sin marca | sin marca |
 | Uso en producción por una empresa | – (solo evaluación, menos de 32 días) | ✓ | ✓ | ✓ |
-| Hallazgos, Facturación (por línea de producto, pool de facturación, grupo de IP o IP única; precios por percentil 95 y volumen con importes; exportación, estados mensuales), Comprobación de interfaces, Inventario | – | – | ✓ | ✓ |
-| Facturación a clientes (clientes, contratos, facturas congeladas) y coste de tránsito (proveedores, enlaces, contratos de coste, margen, extractos de proveedores) | – | – | ✓ | ✓ |
-| Cuentas de solo lectura, gráficos incrustados, su propio logotipo | – | – | ✓ | ✓ |
+| Copia de seguridad a S3 en funcionamiento (cifrado opcional antes de salir de esta máquina) | – | ✓ | ✓ | ✓ |
+| Comprobación de interfaces, tokens de API, lectura de interfaces con SNMPv3, biblioteca de IP maliciosas: consultas y actualización en línea | – | ✓ | ✓ | ✓ |
+| Hallazgos, Facturación (por línea de producto, pool de facturación, grupo de IP o IP única; precios por percentil 95 y volumen con importes; exportación, estados mensuales), Inventario | – | – | ✓ | ✓ |
+| Alertas por correo y a WeCom, DingTalk, Feishu o Slack (amenazas, límites de tráfico, equipos sin enviar, enlaces llenos), informe programado por correo | – | – | ✓ | ✓ |
+| Análisis de túneles (lo que circula dentro de VXLAN, GRE, L2TP y otros), lista de equipos que informan cada flujo dos veces | – | – | ✓ | ✓ |
+| Gráficos incrustados, su propio logotipo | – | – | ✓ | ✓ |
 | Inicio de sesión con LDAP / Active Directory, syslog a un SIEM | – | – | ✓ | ✓ |
-| Alertas de tráfico por correo y webhook, informe programado por correo | – | – | ✓ | ✓ |
+| Facturación a clientes (clientes, contratos, facturas congeladas) y coste de tránsito (proveedores, enlaces, contratos de coste, margen, extractos de proveedores) | – | – | – | ✓ |
+| Cuentas de solo lectura para clientes, cada una ve solo su tráfico | – | – | – | ✓ |
 | Marca blanca (su propio nombre de producto) | – | – | – | ✓ |
 | Precio | gratis | consultar | consultar | consultar |
 

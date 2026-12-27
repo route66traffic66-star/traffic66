@@ -14,9 +14,11 @@ One binary, nothing else to install: no database server, no Docker. It runs on a
 
 Your traffic data stays on your own server: no telemetry, nothing is uploaded anywhere.
 
-- **Traffic alerts (Enterprise, MSP):** a mail and a webhook (JSON, WeCom, DingTalk, Feishu or Slack) when one of the busiest addresses surges or drops sharply.
+- **Malicious addresses:** a library of about 150,000 known attack sources comes with the program and marks traffic in every edition; with a licence you can search it by address, network, part of an address, AS or organisation.
+- **Alerts (Enterprise, MSP):** a mail or a message to WeCom, DingTalk, Feishu, Slack or a JSON webhook for threats, broken traffic limits, a device that stops sending, a link that is nearly full, and a sudden rise or fall of a busy address.
+- **Tunnel analysis (Enterprise, MSP):** who talks to whom inside VXLAN, GENEVE, GRE, L2TP and other tunnels, and which services.
 - **Scheduled reports (Enterprise, MSP):** the previous day's, week's or month's report by email, at a chosen hour.
-- **S3 backup:** traffic66 backs itself up to Amazon S3 or an S3-compatible store while it keeps running; set a passphrase and each backup is encrypted before it leaves the machine.
+- **S3 backup (Standard, Enterprise, MSP):** traffic66 backs itself up to Amazon S3 or an S3-compatible store while it keeps running; set a passphrase and each backup is encrypted before it leaves the machine.
 
 <img src="docs/images/overview.png" alt="Overview" width="100%">
 
@@ -176,15 +178,18 @@ Web UI: **Help** in the menu. GitHub: [MANUAL.md](docs/MANUAL.md)
 | | Free | Standard | Enterprise | MSP |
 |---|---|---|---|---|
 | Collecting flows, Overview, TOP, traffic details, flow records, flow paths, Geo & networks, threat intel, offline pcap | ✓ | ✓ | ✓ | ✓ |
-| Backup to S3 while running (optionally encrypted before it leaves the machine) | ✓ | ✓ | ✓ | ✓ |
 | Accounts | 3 | 10 | unlimited | unlimited |
 | Reports and pages | “traffic66 UNREGISTERED” mark | clean | clean | clean |
 | Production use by a company | – (evaluation only, under 32 days) | ✓ | ✓ | ✓ |
-| Findings, Billing (by product line, billing pool, IP group or single IP; 95th-percentile and volume pricing with amounts, export, monthly statements), Interface check, Inventory | – | – | ✓ | ✓ |
-| Customer billing (customers, contracts, frozen invoices) and upstream cost (suppliers, links, cost contracts, margin, supplier statements) | – | – | ✓ | ✓ |
-| Read-only accounts, embedded charts, your own logo | – | – | ✓ | ✓ |
+| Backup to S3 while running (optionally encrypted before it leaves the machine) | – | ✓ | ✓ | ✓ |
+| Interface check, API tokens, reading interfaces with SNMPv3, malicious IP library: look-up and online updates | – | ✓ | ✓ | ✓ |
+| Findings, Billing (by product line, billing pool, IP group or single IP; 95th-percentile and volume pricing with amounts, export, monthly statements), Inventory | – | – | ✓ | ✓ |
+| Alerts by email and to WeCom, DingTalk, Feishu or Slack (threats, traffic limits, silent devices, full links), scheduled report by email | – | – | ✓ | ✓ |
+| Tunnel analysis (what runs inside VXLAN, GRE, L2TP and others), list of devices that report every flow twice | – | – | ✓ | ✓ |
+| Embedded charts, your own logo | – | – | ✓ | ✓ |
 | LDAP / Active Directory sign-in, syslog to a SIEM | – | – | ✓ | ✓ |
-| Traffic alerts by mail and webhook, scheduled report by email | – | – | ✓ | ✓ |
+| Customer billing (customers, contracts, frozen invoices) and upstream cost (suppliers, links, cost contracts, margin, supplier statements) | – | – | – | ✓ |
+| Read-only accounts for customers, each sees only its own traffic | – | – | – | ✓ |
 | White label (your own product name) | – | – | – | ✓ |
 | Price | free | contact us | contact us | contact us |
 

@@ -202,7 +202,10 @@ jobs:
     # the README, the manuals, the changelog and the demo of that source
     needs: [check, build, old-linux, baseline]
     environment: release
-    if: ${{ !failure() && !cancelled() }}
+    # a job that got no runner ends as cancelled, which is neither failure()
+    # nor cancelled(): without the last test the documents of a version that
+    # was never packaged would be published
+    if: ${{ !failure() && !cancelled() && !contains(needs.*.result, 'cancelled') }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -238,7 +241,7 @@ jobs:
           gh workflow run pages.yml -R "$GITHUB_REPOSITORY" --ref main || echo "::warning::the website was not started; it is rebuilt every hour"
 
   release:
-    if: ${{ inputs.version != '' && !failure() && !cancelled() }}
+    if: ${{ inputs.version != '' && !failure() && !cancelled() && needs.documents.result == 'success' }}
     needs: [check, documents]
     runs-on: ubuntu-24.04
     permissions:

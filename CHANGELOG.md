@@ -3,6 +3,11 @@
 The release notes on GitHub are taken from this file: the section whose
 heading is the version number.
 
+## 2.33.1
+
+- **Security: the directory (LDAP) settings are stricter.** The stored password of the service account is used only for the server it was entered for: type it again after changing the server address or allowing an unencrypted connection. Testing the connection now needs the same licence as using it.
+- Security: smaller hardening of how the brand settings are stored and of how replies from a directory server are read.
+
 ## 2.33.0
 
 - **What each edition holds has changed.** Collection and the numbers are the same in every edition, also without a licence, and so are the overview, TOP, the flow records and the other pages about the traffic. **Standard** now also opens backups to S3, API tokens and SNMPv3, which needed no licence before, and the search in the library of malicious addresses and its online updates. The interface check, with the names and tags given to interfaces there, moves to Standard from Enterprise, and so does setting up SNMP for a device that sends no counters: a button on the page asks for it. **Enterprise** adds the alerts for threats, silent devices and full links, and the tunnels page, which needed no licence before. **MSP** alone has customer billing, upstream cost and read-only accounts for customers, which Enterprise had before. When a licence ends, backups to S3 go on. The manual and the registration page have the whole table.

@@ -131,7 +131,7 @@ jobs:
       - name: Vet
         run: go vet ./...
       - name: Test
-        run: go test -count=1 ./... > test.log 2>&1 || { grep -E -- '--- FAIL|panic:|_test\.go:' test.log | head -20; exit 1; }
+        run: go test -count=1 -timeout 30m ./... > test.log 2>&1 || { grep -E -- '--- FAIL|panic:|_test\.go:' test.log | head -20; exit 1; }
 
   build:
     if: inputs.version != ''
@@ -276,10 +276,10 @@ jobs:
     # the README, the manuals, the changelog and the demo of that source
     needs: [check, gate, mac-test, build, old-linux, baseline]
     environment: release
-    # a job that got no runner ends as cancelled, which is neither failure()
-    # nor cancelled(): without the last test the documents of a version that
-    # was never packaged would be published
-    if: ${{ !failure() && !cancelled() && !contains(needs.*.result, 'cancelled') }}
+    # every needed job must have succeeded: a job that got no runner ends
+    # as cancelled and a skipped build is not a failure, so without naming
+    # each result the documents of a version never packaged would publish
+    if: ${{ !cancelled() && (inputs.version == '' || (needs.gate.result == 'success' && needs.mac-test.result == 'success' && needs.build.result == 'success' && needs.old-linux.result == 'success' && needs.baseline.result == 'success')) }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write

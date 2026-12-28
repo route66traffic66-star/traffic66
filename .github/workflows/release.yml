@@ -98,9 +98,44 @@ jobs:
       - name: Test
         run: go test -count=1 ./... > test.log 2>&1 || { grep -E -- '--- FAIL|panic:' test.log | head -20; exit 1; }
 
+  # macOS is tested here, not in the private repository: its minutes
+  # count several times over there and are free here. A release does not
+  # ship unless the whole test suite passes on both Mac kinds.
+  mac-test:
+    if: inputs.version != ''
+    needs: check
+    environment: release
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    env:
+      GOFLAGS: -buildvcs=false -tags=pro
+      T66_PRO: "1"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: githubflyideas/traffic66-src
+          ref: ${{ needs.check.outputs.sha }}
+          token: ${{ secrets.SRC_TOKEN }}
+          persist-credentials: false
+      - name: Registered features
+        run: |
+          bash overlay/apply.sh .
+          rm -rf overlay
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.27.5"
+          cache: false
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test -count=1 ./... > test.log 2>&1 || { grep -E -- '--- FAIL|panic:' test.log | head -20; exit 1; }
+
   build:
     if: inputs.version != ''
-    needs: [check, gate]
+    needs: [check, gate, mac-test]
     environment: release
     strategy:
       fail-fast: false

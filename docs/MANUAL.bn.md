@@ -187,13 +187,22 @@ softflowd -i eth0 -n 192.0.2.50:2055 -v 9 -t maxlife=60
 ### ফায়ারওয়াল খুলুন
 
 ```
-sudo firewall-cmd --permanent --add-port={6343,2055,4739}/udp --add-port=8066/tcp && sudo firewall-cmd --reload   # RHEL, Fedora
-sudo ufw allow proto udp to any port 6343,2055,4739 && sudo ufw allow 8066/tcp                          # Ubuntu, Debian
-New-NetFirewallRule -DisplayName traffic66 -Direction Inbound -Protocol UDP -LocalPort 6343,2055,4739 -Action Allow   # Windows
+# 192.0.2.0/24 stands for the network of the exporting devices
+for p in 6343 2055 4739; do sudo firewall-cmd --permanent --add-rich-rule="rule family=ipv4 source address=192.0.2.0/24 port port=$p protocol=udp accept"; done   # RHEL, Fedora
+sudo firewall-cmd --permanent --add-port=8066/tcp && sudo firewall-cmd --reload
+sudo ufw allow proto udp from 192.0.2.0/24 to any port 6343,2055,4739 && sudo ufw allow 8066/tcp        # Ubuntu, Debian
+New-NetFirewallRule -DisplayName traffic66 -Direction Inbound -Protocol UDP -LocalPort 6343,2055,4739 -RemoteAddress 192.0.2.0/24 -Action Allow   # Windows
 New-NetFirewallRule -DisplayName traffic66-web -Direction Inbound -Protocol TCP -LocalPort 8066 -Action Allow
+
+# the ports were opened to everyone before: take that back
+sudo firewall-cmd --permanent --remove-port={6343,2055,4739}/udp && sudo firewall-cmd --reload          # RHEL, Fedora
+sudo ufw delete allow proto udp to any port 6343,2055,4739                                              # Ubuntu, Debian
+Set-NetFirewallRule -DisplayName traffic66 -RemoteAddress 192.0.2.0/24                                  # Windows
 ```
 
-কালেক্টর পোর্টগুলো শুধু সেই ডিভাইসগুলো থেকে অনুমতি দিন, যারা এই সার্ভারে ডেটা পাঠায়।
+কালেক্টর পোর্টগুলো শুধু সেই ডিভাইসগুলো থেকে অনুমতি দিন, যারা এই সার্ভারে ডেটা পাঠায়। UDP উৎস ঠিকানা জাল করা যায়, তাই এই পোর্টগুলিতে যে পৌঁছাতে পারে সে-ই বানানো ট্রাফিক পাঠাতে পারে। আপনার কোনো ডিভাইসের ঠিকানা বহন করা ডেটাগ্রাম আটকায় নেটওয়ার্কের প্রান্তের সেই ফিল্টার, যা বাইরে থেকে আসা আপনার নিজের ঠিকানা প্রত্যাখ্যান করে।
+
+**অনুমোদিত ডিভাইস।** কালেক্টর নিজেও প্রত্যাখ্যান করতে পারে। **সেটিংস** পৃষ্ঠার **অনুমোদিত ডিভাইস** অংশে প্রশাসক সেই ঠিকানা ও নেটওয়ার্কগুলি লেখেন যেগুলি পড়া হবে। তালিকা খালি থাকলে সব প্রেরকই পড়া হয়, তাই প্রথম ডিভাইস তালিকায় তোলার দরকার নেই। **ডিভাইস বাছুন** চাপলে চালু হওয়ার পর যে ঠিকানাগুলি ডেটা পাঠিয়েছে সেগুলি দেখায়; যেগুলির নাম ইনভেন্টরিতে আছে এবং যেগুলি একটানা পাঠাচ্ছে সেগুলি আগে থেকেই বাছা থাকে। তালিকা চালু করার আগে দেখে নিন, এর মধ্যে জাল ঠিকানা থাকতে পারে। এরপর অন্য যেকোনো ঠিকানার ডেটাগ্রাম পৌঁছানোমাত্র ফেলে দেওয়া হয়, আর পৃষ্ঠাটি প্রত্যাখ্যাত প্রেরকদের দেখায়, প্রত্যেকের পাশে অনুমতি দেওয়ার বোতাম থাকে: পরে ডিভাইস এভাবেই যোগ করা হয়। দেখা হয় ডেটাগ্রাম কোন ঠিকানা থেকে এসেছে, sFlow-এও, ভিতরে লেখা এজেন্ট ঠিকানা নয়; রিলের পিছনের ডিভাইসের জন্য রিলের ঠিকানা লিখুন। তালিকার কোনো ঠিকানা থাকা জাল ডেটাগ্রাম তবু পড়া হয়, তাই এই তালিকা ফায়ারওয়ালের সঙ্গে চলে, তার বদলে নয়। এটি ডেটা ডিরেক্টরির `allowed.txt`-এ রাখা হয়, প্রতি লাইনে একটি ঠিকানা বা নেটওয়ার্ক, এবং চালু হওয়ার সময় পড়া হয়।
 
 কালেক্টর সীমিত পরিমাণ স্টেট ধরে রাখে। সব NetFlow ও IPFIX এক্সপোর্টার মিলিয়ে সে সর্বোচ্চ 1,00,000টি টেমপ্লেট, 10,48,576টি টেমপ্লেট ফিল্ড এবং টেমপ্লেটের অপেক্ষায় থাকা 32 MB ডেটা সেট ধরে রাখে, আর স্যাম্পলিং রেটের অপেক্ষায় থাকা সর্বোচ্চ 2,50,000টি রেকর্ড ধরে রাখে; একটি এক্সপোর্টার সেশন সর্বোচ্চ 512টি টেমপ্লেট ধরে রাখে, এবং একটি সোর্স অ্যাড্রেস সর্বোচ্চ 256টি অবজারভেশন ডোমেইন খুলতে পারে। টেবিলে 10,000টি এক্সপোর্টার ধরে (sFlow এজেন্ট: 10,000টি, একটি সোর্স অ্যাড্রেস থেকে সর্বোচ্চ 1,024টি)। টেবিল ভরে গেলে, যে এক্সপোর্টার কোনো রেকর্ড পাঠায়নি সে নতুন একটির জন্য জায়গা ছেড়ে দেয়, আর 10 মিনিটের বেশি নীরব থাকা এক্সপোর্টারও তা-ই করে। যে এক্সপোর্টারগুলো রেকর্ড পাঠায় তারা নিজেদের জায়গা ধরে রাখে।
 

@@ -188,13 +188,22 @@ softflowd -i eth0 -n 192.0.2.50:2055 -v 9 -t maxlife=60
 ### Mở tường lửa
 
 ```
-sudo firewall-cmd --permanent --add-port={6343,2055,4739}/udp --add-port=8066/tcp && sudo firewall-cmd --reload   # RHEL, Fedora
-sudo ufw allow proto udp to any port 6343,2055,4739 && sudo ufw allow 8066/tcp                          # Ubuntu, Debian
-New-NetFirewallRule -DisplayName traffic66 -Direction Inbound -Protocol UDP -LocalPort 6343,2055,4739 -Action Allow   # Windows
+# 192.0.2.0/24 stands for the network of the exporting devices
+for p in 6343 2055 4739; do sudo firewall-cmd --permanent --add-rich-rule="rule family=ipv4 source address=192.0.2.0/24 port port=$p protocol=udp accept"; done   # RHEL, Fedora
+sudo firewall-cmd --permanent --add-port=8066/tcp && sudo firewall-cmd --reload
+sudo ufw allow proto udp from 192.0.2.0/24 to any port 6343,2055,4739 && sudo ufw allow 8066/tcp        # Ubuntu, Debian
+New-NetFirewallRule -DisplayName traffic66 -Direction Inbound -Protocol UDP -LocalPort 6343,2055,4739 -RemoteAddress 192.0.2.0/24 -Action Allow   # Windows
 New-NetFirewallRule -DisplayName traffic66-web -Direction Inbound -Protocol TCP -LocalPort 8066 -Action Allow
+
+# the ports were opened to everyone before: take that back
+sudo firewall-cmd --permanent --remove-port={6343,2055,4739}/udp && sudo firewall-cmd --reload          # RHEL, Fedora
+sudo ufw delete allow proto udp to any port 6343,2055,4739                                              # Ubuntu, Debian
+Set-NetFirewallRule -DisplayName traffic66 -RemoteAddress 192.0.2.0/24                                  # Windows
 ```
 
-Chỉ cho phép các cổng bộ thu từ những thiết bị xuất dữ liệu tới máy chủ này.
+Chỉ cho phép các cổng bộ thu từ những thiết bị xuất dữ liệu tới máy chủ này. Địa chỉ nguồn UDP có thể bị giả mạo, nên bất kỳ ai tới được các cổng này đều có thể gửi lưu lượng bịa đặt. Datagram mang địa chỉ của thiết bị chỉ bị chặn bởi bộ lọc ở biên mạng, nơi từ chối các gói từ ngoài vào mang địa chỉ của chính bạn.
+
+**Thiết bị được phép.** Bản thân bộ thu cũng có thể từ chối. Trên trang **Cài đặt**, ở mục **Thiết bị được phép**, quản trị viên khai báo các địa chỉ và mạng được đọc. Khi danh sách còn trống, mọi nguồn gửi đều được đọc, nên thiết bị đầu tiên không cần khai báo. **Chọn thiết bị** hiển thị các địa chỉ đã gửi dữ liệu từ khi khởi động; những địa chỉ có tên trong sổ quản lý và những địa chỉ gửi liên tục đã được chọn sẵn. Hãy xem lại trước khi bật danh sách, vì có thể có địa chỉ giả mạo. Từ đó, datagram từ bất kỳ địa chỉ nào khác bị loại bỏ ngay khi đến, và trang hiển thị các nguồn gửi bị từ chối, mỗi nguồn có một nút để cho phép: đó là cách thêm thiết bị về sau. Căn cứ là địa chỉ mà datagram đến từ đó, với sFlow cũng vậy, không phải địa chỉ tác nhân ghi bên trong; với thiết bị phía sau bộ chuyển tiếp, hãy khai báo bộ chuyển tiếp. Datagram giả mạo mang địa chỉ trong danh sách vẫn được đọc, nên danh sách bổ sung cho tường lửa chứ không thay thế. Danh sách được lưu trong `allowed.txt` ở thư mục dữ liệu, mỗi dòng một địa chỉ hoặc mạng, và được đọc khi khởi động.
 
 Bộ thu chỉ giữ một lượng trạng thái có giới hạn. Tính chung tất cả exporter NetFlow và IPFIX, nó giữ tối đa 100.000 template, 1.048.576 trường template và 32 MB data set đang chờ template của chúng, cùng tối đa 250.000 bản ghi đang chờ tốc độ lấy mẫu; một phiên exporter giữ tối đa 512 template, và một địa chỉ nguồn được mở tối đa 256 observation domain. Bảng chứa được 10.000 exporter (agent sFlow: 10.000, tối đa 1.024 từ một địa chỉ nguồn). Khi bảng đầy, exporter chưa gửi bản ghi nào sẽ nhường chỗ cho exporter mới, exporter im lặng quá 10 phút cũng vậy. Các exporter đang gửi bản ghi vẫn giữ chỗ của mình.
 

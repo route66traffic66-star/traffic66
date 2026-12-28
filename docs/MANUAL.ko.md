@@ -181,13 +181,22 @@ softflowd -i eth0 -n 192.0.2.50:2055 -v 9 -t maxlife=60
 ### 방화벽 열기
 
 ```
-sudo firewall-cmd --permanent --add-port={6343,2055,4739}/udp --add-port=8066/tcp && sudo firewall-cmd --reload   # RHEL, Fedora
-sudo ufw allow proto udp to any port 6343,2055,4739 && sudo ufw allow 8066/tcp                          # Ubuntu, Debian
-New-NetFirewallRule -DisplayName traffic66 -Direction Inbound -Protocol UDP -LocalPort 6343,2055,4739 -Action Allow   # Windows
+# 192.0.2.0/24 stands for the network of the exporting devices
+for p in 6343 2055 4739; do sudo firewall-cmd --permanent --add-rich-rule="rule family=ipv4 source address=192.0.2.0/24 port port=$p protocol=udp accept"; done   # RHEL, Fedora
+sudo firewall-cmd --permanent --add-port=8066/tcp && sudo firewall-cmd --reload
+sudo ufw allow proto udp from 192.0.2.0/24 to any port 6343,2055,4739 && sudo ufw allow 8066/tcp        # Ubuntu, Debian
+New-NetFirewallRule -DisplayName traffic66 -Direction Inbound -Protocol UDP -LocalPort 6343,2055,4739 -RemoteAddress 192.0.2.0/24 -Action Allow   # Windows
 New-NetFirewallRule -DisplayName traffic66-web -Direction Inbound -Protocol TCP -LocalPort 8066 -Action Allow
+
+# the ports were opened to everyone before: take that back
+sudo firewall-cmd --permanent --remove-port={6343,2055,4739}/udp && sudo firewall-cmd --reload          # RHEL, Fedora
+sudo ufw delete allow proto udp to any port 6343,2055,4739                                              # Ubuntu, Debian
+Set-NetFirewallRule -DisplayName traffic66 -RemoteAddress 192.0.2.0/24                                  # Windows
 ```
 
-컬렉터 포트는 이 서버로 내보내는 장비에서만 허용하세요.
+컬렉터 포트는 이 서버로 내보내는 장비에서만 허용하세요. UDP 출처 주소는 위조할 수 있으므로 이 포트에 닿을 수 있는 사람은 누구나 가짜 트래픽을 보낼 수 있습니다. 장비의 주소를 단 데이터그램은 네트워크 경계에서 자기 주소를 단 외부 패킷을 거부해야 막을 수 있습니다.
+
+**허용할 장비.** 컬렉터 스스로도 거부할 수 있습니다. 관리자는 **설정** 페이지의 **허용할 장비**에 읽을 주소와 네트워크를 등록합니다. 목록이 비어 있는 동안에는 모든 송신자를 읽으므로 첫 장비는 등록하지 않아도 됩니다. **장비 선택**을 누르면 시작 후 데이터를 보낸 주소가 나오며, 대장에 이름이 있는 주소와 계속 보내고 있는 주소가 선택되어 있습니다. 위조된 주소가 섞여 있을 수 있으니 켜기 전에 하나씩 확인하세요. 그다음부터는 다른 주소에서 오는 데이터그램을 도착 즉시 버리고, 거부된 송신자를 페이지에 표시합니다. 각각에 허용 버튼이 있어 나중에 장비를 추가할 때 씁니다. 기준은 데이터그램의 출처 주소이며, sFlow에서도 안에 적힌 에이전트 주소가 아닙니다. 릴레이를 거치는 장비는 릴레이의 주소를 등록하세요. 목록에 있는 주소를 단 위조 데이터그램은 여전히 읽히므로, 이 목록은 방화벽을 대신하는 것이 아니라 방화벽에 더하는 것입니다. 목록은 데이터 디렉터리의 `allowed.txt`에 한 줄에 주소나 네트워크 하나씩 저장되며 시작할 때 읽습니다.
 
 컬렉터는 제한된 양의 상태만 유지합니다. 모든 NetFlow 및 IPFIX 익스포터를 합쳐 템플릿은 최대 100,000개, 템플릿 필드는 최대 1,048,576개, 템플릿을 기다리는 데이터 셋은 최대 32 MB, 샘플링 레이트를 기다리는 레코드는 최대 250,000개까지 보관합니다. 익스포터 세션 하나가 보관하는 템플릿은 최대 512개이며, 소스 주소 하나가 열 수 있는 관찰 도메인은 최대 256개입니다. 테이블에는 익스포터 10,000대를 담을 수 있습니다(sFlow 에이전트: 10,000대, 소스 주소 하나당 최대 1,024대). 테이블이 가득 차면 레코드를 한 건도 전달하지 않은 익스포터가 새 익스포터에게 자리를 내주며, 10분 넘게 조용한 익스포터도 마찬가지입니다. 레코드를 전달하는 익스포터는 자리를 유지합니다.
 

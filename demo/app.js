@@ -1806,7 +1806,8 @@ async function topTable(el, dim) {
   const sk = state.sort.k, asc = state.sort.asc, num = NUMK.includes(sk);
   const d = await api('topn', num ? {dim, limit: 66, by: sk, asc: asc ? 1 : 0} : {dim, limit: 66});
   let rows = d.rows || [];
-  const max = Math.max(1, ...rows.map(r => r.wire)), total = rows.reduce((s, r) => s + r.wire, 0);
+  // a row's percentage is of all traffic; the rows are only the largest
+  const max = Math.max(1, ...rows.map(r => r.wire)), total = d.total?.wire || 0;
   if (!num) {
     const f = TEXT_OF[dim][+sk.slice(1)] || 'key';
     rows.sort((a, b) => (asc ? 1 : -1) * String(a[f] || '').localeCompare(String(b[f] || ''), undefined, {numeric: true}));
@@ -3480,6 +3481,66 @@ const snmpOf = async (exporter, name) => {
   const d = await api('sources').catch(() => ({}));
   window.T66.snmpForm(exporter, name, (d.snmp || []).find(x => x.exporter === exporter), () => render());
 };
+// The allow-list: whose datagrams the collectors read. Off, it offers the
+// senders heard so far to choose the devices from; on, it lists the entries
+// and the senders that were refused.
+const allowWho = x => `<code>${esc(x.address)}</code>${x.name ? ` <b>${esc(x.name)}</b>` : ''}${x.agent ? `<br><span class="muted" style="font-size:var(--fs-3)">${esc(t('alw.agent', {a: x.agent}))}</span>` : ''}`;
+const allowSender = (x, who, last) => `<tr><td>${who}</td><td class="nw">${esc(x.proto === 'unknown' ? '—' : x.proto)}</td><td class="num">${nf(x.datagrams)}</td>
+  <td class="nw muted">${esc(ago(Date.parse(x.first_seen)))}</td><td class="nw muted">${esc(ago(Date.parse(x.last_seen)))}</td>${last}</tr>`;
+function allowPanel(a) {
+  const heads = `<th>${esc(t('blk.col_addr'))}</th><th>${esc(t('col.proto'))}</th><th class="num">${esc(t('col.pkts'))}</th><th>${esc(t('alw.first'))}</th><th>${esc(t('col.last'))}</th>`;
+  const more = a.senders_total > a.senders.length ? `<p class="muted" style="font-size:var(--fs-4);margin:8px 0 0">${esc(t('alw.more', {n: nf(a.senders_total - a.senders.length)}))}</p>` : '';
+  const note = `<p class="muted" style="font-size:var(--fs-4);margin:10px 0 0">${esc(t('alw.forged'))}</p>`;
+  if (!a.on) {
+    return panel('c12', t('alw.title'), t('alw.off'), `<p style="margin:0 0 10px">${esc(t('alw.why'))}</p>
+      <button class="btn" id="alwChoose">${esc(t('alw.choose'))}</button>
+      <div id="alwPick" hidden><p class="muted" style="font-size:var(--fs-4);margin:0 0 8px">${esc(t('alw.pick'))}</p>
+      ${a.senders.length ? `<label class="slchk" style="margin:0 0 6px"><input type="checkbox" id="alwAll"> ${esc(t('alw.all'))}</label><table><tr>${heads}</tr>
+        ${a.senders.map(x => allowSender(x, `<label><input type="checkbox" data-allowpick="${esc(x.address)}"${x.suggested ? ' checked' : ''}> ${allowWho(x)}</label>`, '')).join('')}</table>${more}` : ''}
+      <div class="slform" style="margin-top:12px"><div class="afield slwide"><label for="alwAddr">${esc(t('alw.others'))}</label><input id="alwAddr" placeholder="192.0.2.7 198.51.100.0/24"></div>
+        <div class="afield"><button class="btn primary" id="alwStart">${esc(t('alw.start'))}</button></div></div>${note}</div>`);
+  }
+  return panel('c12', t('alw.title'), t('alw.on'), `<table><tr><th>${esc(t('blk.col_addr'))}</th><th>${esc(t('blk.col_note'))}</th><th>${esc(t('lg.added'))}</th><th class="num">${esc(t('col.pkts'))}</th><th>${esc(t('col.last'))}</th><th><span class="vh">#</span></th></tr>
+      ${a.entries.map(e => `<tr><td>${allowWho(e)}</td><td>${esc(e.note || '')}</td>
+        <td class="nw muted">${e.since && !e.since.startsWith('0001') ? esc(new Intl.DateTimeFormat(LANG, {dateStyle: 'short', timeStyle: 'short'}).format(new Date(e.since))) : ''}</td>
+        <td class="num">${nf(e.datagrams)}</td><td class="nw muted">${e.last_seen ? esc(ago(Date.parse(e.last_seen))) : '—'}</td>
+        <td class="nw" style="text-align:end"><button class="btn sm" data-disallow="${esc(e.address)}">${esc(t('geo.remove'))}</button></td></tr>`).join('')}</table>
+      <div class="slform" style="margin-top:12px"><div class="afield slwide"><label for="alwAddr">${esc(t('alw.others'))}</label><input id="alwAddr" placeholder="192.0.2.7 198.51.100.0/24"></div>
+        <div class="afield"><label for="alwNote">${esc(t('blk.col_note'))}</label><input id="alwNote" maxlength="120"></div>
+        <div class="afield"><button class="btn primary" id="alwAdd">${esc(t('nm.add'))}</button></div></div>${note}`)
+    + (a.senders.length ? panel('c12', t('alw.refused'), t('alw.refused_sub'), `<table><tr>${heads}<th><span class="vh">#</span></th></tr>
+      ${a.senders.map(x => allowSender(x, allowWho(x), `<td class="nw" style="text-align:end"><button class="btn sm" data-allow="${esc(x.address)}">${esc(t('alw.allow'))}</button></td>`)).join('')}</table>${more}`) : '');
+}
+function wireAllow(el, a) {
+  const send = async (method, path, body) => {
+    const res = await fetch('/api/sources/allow' + path, {method, headers: body ? {'Content-Type': 'application/json'} : {}, body: body && JSON.stringify(body)});
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) { toast(j.code === 'collector_not_running' ? t('blk.no_collector') : j.code === 'bad_address' ? t('alw.bad', {v: j.value}) : failText(res, j), 6000); return false; }
+    return true;
+  };
+  const typed = () => (el.querySelector('#alwAddr')?.value || '').split(/[\s,;，、；]+/).filter(Boolean);
+  const on = (id, f) => { const b = el.querySelector(id); if (b) b.onclick = f; };
+  on('#alwChoose', () => { el.querySelector('#alwChoose').hidden = true; el.querySelector('#alwPick').hidden = false; });
+  const picks = [...el.querySelectorAll('[data-allowpick]')], every = el.querySelector('#alwAll');
+  if (every) every.onchange = () => picks.forEach(c => { c.checked = every.checked; });
+  on('#alwStart', async () => {
+    const chosen = picks.filter(c => c.checked).map(c => c.dataset.allowpick), all = [...chosen, ...typed()];
+    if (!all.length) { toast(t('alw.none')); return; }
+    if (!confirm(t('alw.confirm_on', {n: nf(all.length), m: nf(a.senders_total - chosen.length)}))) return;
+    if (await send('POST', '', {addresses: all})) { toast(t('alw.on'), 4000); render(); }
+  });
+  on('#alwAdd', async () => {
+    const all = typed();
+    if (!all.length) { el.querySelector('#alwAddr').focus(); return; }
+    if (await send('POST', '', {addresses: all, note: el.querySelector('#alwNote').value.trim()})) { toast(t('src.saved')); render(); }
+  });
+  el.querySelectorAll('[data-allow]').forEach(b => b.onclick = async () => { if (await send('POST', '', {addresses: [b.dataset.allow]})) { toast(t('src.saved')); render(); } });
+  el.querySelectorAll('[data-disallow]').forEach(b => b.onclick = async () => {
+    const v = b.dataset.disallow;
+    if (!confirm(t(a.entries.length === 1 ? 'alw.confirm_last' : 'blk.confirm', {a: v}))) return;
+    if (await send('DELETE', '?address=' + encodeURIComponent(v))) { toast(t('src.saved')); render(); }
+  });
+}
 views.sources = async (el) => {
   const d = await api('sources');
   const blocked = d.blocked || [];
@@ -3513,6 +3574,7 @@ views.sources = async (el) => {
       ${selfStatus ? `<p style="margin:6px 0 0;font-size:var(--fs-4)"><span class="muted">${t('src.checked')}</span> <span${selfStatus.implausible ? ' style="color:var(--warn-ink)"' : ''}>${esc(t('src.refused', {n: nf(selfStatus.implausible || 0)}))}</span> · ${esc(t('src.skewed', {n: nf(selfStatus.skewed || 0)}))}</p>` : ''}
       ${(d.stale || []).length ? `<p style="margin:6px 0 0;font-size:var(--fs-4)"><span class="muted">${t('src.stale')}</span> ${d.stale.map(x => `<span class="tag">${esc(x.name || x.exporter)} / ${x.domain} · ${esc(x.proto)} · ${esc(ago(Date.parse(x.last_seen)))}</span>`).join(' ')}</p>` : ''}
       ${snmp ? `<p style="margin:6px 0 0;font-size:var(--fs-4)"><span class="muted">${t('src.snmp')}</span> ${snmp}</p>` : ''}`)}
+    ${admOnly(d.allow ? allowPanel(d.allow) : '')}
     ${admOnly(blocked.length ? panel('c12', t('blk.title'), t('blk.sub'), `<table><tr><th>${t('blk.col_addr')}</th><th>${t('blk.col_since')}</th><th class="num">${t('blk.col_dropped')}</th><th>${t('blk.col_note')}</th><th><span class="vh">#</span></th></tr>
       ${blocked.map(b => `<tr><td class="nw"><code>${esc(b.address)}</code></td>
         <td class="nw muted">${b.since ? esc(new Intl.DateTimeFormat(LANG, {dateStyle: 'short', timeStyle: 'short'}).format(new Date(b.since))) : ''}</td>
@@ -3521,6 +3583,7 @@ views.sources = async (el) => {
       <p class="muted" style="font-size:var(--fs-4);margin:10px 0 0">${esc(t('blk.firewall'))}</p>`) : '')}
   </div>`;
   if (adm()) {
+  if (d.allow) wireAllow(el, d.allow);
   el.querySelectorAll('[data-snmp]').forEach(b => {
     b.onclick = () => snmpOf(b.dataset.snmp, b.dataset.name);
     b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.click(); } };
@@ -4225,6 +4288,8 @@ function startTimers() {
     if (document.hidden || pop.style.display === 'block' || ['TEXTAREA', 'INPUT', 'SELECT'].includes(document.activeElement?.tagName)) return;
     if (state.v === 'records' && state.rl) return;  // its own, faster beat
     if (!LIVE_VIEWS.has(state.v)) return;
+    // nor while devices are being chosen for the allow-list
+    if (state.v === 'sources' && ($('#alwPick:not([hidden])') || $('#alwAddr')?.value)) return;
     const beat = REFRESH_MS[state.r];
     if (!beat || Date.now() - drawnAt < beat) return;  // a range in the past never moves
     render();

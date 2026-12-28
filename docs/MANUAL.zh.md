@@ -181,13 +181,22 @@ softflowd -i eth0 -n 192.0.2.50:2055 -v 9 -t maxlife=60
 ### 开放防火墙
 
 ```
-sudo firewall-cmd --permanent --add-port={6343,2055,4739}/udp --add-port=8066/tcp && sudo firewall-cmd --reload   # RHEL, Fedora
-sudo ufw allow proto udp to any port 6343,2055,4739 && sudo ufw allow 8066/tcp                          # Ubuntu, Debian
-New-NetFirewallRule -DisplayName traffic66 -Direction Inbound -Protocol UDP -LocalPort 6343,2055,4739 -Action Allow   # Windows
+# 192.0.2.0/24 stands for the network of the exporting devices
+for p in 6343 2055 4739; do sudo firewall-cmd --permanent --add-rich-rule="rule family=ipv4 source address=192.0.2.0/24 port port=$p protocol=udp accept"; done   # RHEL, Fedora
+sudo firewall-cmd --permanent --add-port=8066/tcp && sudo firewall-cmd --reload
+sudo ufw allow proto udp from 192.0.2.0/24 to any port 6343,2055,4739 && sudo ufw allow 8066/tcp        # Ubuntu, Debian
+New-NetFirewallRule -DisplayName traffic66 -Direction Inbound -Protocol UDP -LocalPort 6343,2055,4739 -RemoteAddress 192.0.2.0/24 -Action Allow   # Windows
 New-NetFirewallRule -DisplayName traffic66-web -Direction Inbound -Protocol TCP -LocalPort 8066 -Action Allow
+
+# the ports were opened to everyone before: take that back
+sudo firewall-cmd --permanent --remove-port={6343,2055,4739}/udp && sudo firewall-cmd --reload          # RHEL, Fedora
+sudo ufw delete allow proto udp to any port 6343,2055,4739                                              # Ubuntu, Debian
+Set-NetFirewallRule -DisplayName traffic66 -RemoteAddress 192.0.2.0/24                                  # Windows
 ```
 
-采集器端口只对向本服务器导出数据的设备开放。
+采集器端口只对向本服务器导出数据的设备开放。UDP 源地址可以伪造，凡是能访问这些端口的主机，都可以发来伪造的流量。在网络边界上拒绝从外部进来、却带有自有地址的报文，才能挡住冒用设备地址的报文。
+
+**设备白名单。**采集器自身也可以拒收。管理员可在**设定**页面的**设备白名单**中列出要接收的地址和网段。名单为空时，任何来源都会接收，因此第一台设备无需登记。**选择设备**会列出启动以来发来过数据的地址，其中已在台账中命名的和持续在发送的已预先勾选。启用前请逐一核对，其中可能混有伪造的地址。启用后，其他地址发来的报文在收到时即丢弃，页面会列出被拒收的来源，每个来源都有放行按钮，以后新增设备就用这个按钮。判断依据是报文的来源地址，sFlow 也是如此，而不是报文里写的代理地址；设备经中继转发时，请填写中继的地址。冒用名单内地址的伪造报文仍会被接收，因此名单是防火墙之外的补充，不能代替防火墙。名单保存在数据目录的 `allowed.txt` 中，每行一个地址或网段，启动时读取。
 
 采集器保留的状态量是有上限的。所有 NetFlow 和 IPFIX 导出器合计最多保留 100,000 个模板、1,048,576 个模板字段，以及 32 MB 等待模板的数据集，另外最多保留 250,000 条等待采样率的记录；单个导出器会话最多保留 512 个模板，单个源地址最多可打开 256 个观测域。该表可容纳 10,000 个导出器（sFlow 代理：10,000 个，单个源地址最多 1,024 个）。表满时，尚未送来任何记录的导出器会把位置让给新的导出器，静默超过 10 分钟的导出器也是如此。持续送来记录的导出器保留其位置。
 

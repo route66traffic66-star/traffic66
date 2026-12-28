@@ -189,13 +189,22 @@ softflowd -i eth0 -n 192.0.2.50:2055 -v 9 -t maxlife=60
 ### فتح الجدار الناري
 
 ```
-sudo firewall-cmd --permanent --add-port={6343,2055,4739}/udp --add-port=8066/tcp && sudo firewall-cmd --reload   # RHEL, Fedora
-sudo ufw allow proto udp to any port 6343,2055,4739 && sudo ufw allow 8066/tcp                          # Ubuntu, Debian
-New-NetFirewallRule -DisplayName traffic66 -Direction Inbound -Protocol UDP -LocalPort 6343,2055,4739 -Action Allow   # Windows
+# 192.0.2.0/24 stands for the network of the exporting devices
+for p in 6343 2055 4739; do sudo firewall-cmd --permanent --add-rich-rule="rule family=ipv4 source address=192.0.2.0/24 port port=$p protocol=udp accept"; done   # RHEL, Fedora
+sudo firewall-cmd --permanent --add-port=8066/tcp && sudo firewall-cmd --reload
+sudo ufw allow proto udp from 192.0.2.0/24 to any port 6343,2055,4739 && sudo ufw allow 8066/tcp        # Ubuntu, Debian
+New-NetFirewallRule -DisplayName traffic66 -Direction Inbound -Protocol UDP -LocalPort 6343,2055,4739 -RemoteAddress 192.0.2.0/24 -Action Allow   # Windows
 New-NetFirewallRule -DisplayName traffic66-web -Direction Inbound -Protocol TCP -LocalPort 8066 -Action Allow
+
+# the ports were opened to everyone before: take that back
+sudo firewall-cmd --permanent --remove-port={6343,2055,4739}/udp && sudo firewall-cmd --reload          # RHEL, Fedora
+sudo ufw delete allow proto udp to any port 6343,2055,4739                                              # Ubuntu, Debian
+Set-NetFirewallRule -DisplayName traffic66 -RemoteAddress 192.0.2.0/24                                  # Windows
 ```
 
-اسمح بمنافذ المجمّع فقط من الأجهزة التي تصدّر البيانات إلى هذا الخادم.
+اسمح بمنافذ المجمّع فقط من الأجهزة التي تصدّر البيانات إلى هذا الخادم. عنوان المصدر في UDP قابل للتزييف، فكل من يصل إلى هذه المنافذ يمكنه إرسال حركة مختلقة. أما الرزم التي تحمل عنوان أحد أجهزتك فيوقفها مرشِّح على حدود شبكتك يرفض عناوينك أنت إذا جاءت من الخارج.
+
+**الأجهزة المسموح بها.** يستطيع المجمّع أن يرفض بنفسه أيضًا. في صفحة **الإعدادات**، تحت **الأجهزة المسموح بها**، يدرج المسؤول العناوين والشبكات التي تُقرأ. ما دامت القائمة فارغة يُقرأ كل مُرسِل، فلا يحتاج الجهاز الأول إلى تسجيل. يعرض زر **اختيار الأجهزة** العناوين التي أرسلت بيانات منذ البدء، والعناوين المسمّاة في السجل والعناوين التي تواصل الإرسال محدَّدة مسبقًا. راجعها قبل تفعيل القائمة، فقد تكون بينها عناوين مزيّفة. بعد ذلك تُسقَط الرزم من أي عنوان آخر عند وصولها، وتعرض الصفحة المُرسِلين المرفوضين ومع كل منهم زر للسماح به: هكذا يُضاف جهاز لاحقًا. المعتبَر هو العنوان الذي جاءت منه الرزمة، في sFlow أيضًا، لا عنوان الوكيل المكتوب داخلها؛ وللأجهزة التي تقف خلف مُرحِّل أدرج عنوان المُرحِّل. الرزمة المزيّفة التي تحمل عنوانًا من القائمة تُقرأ مع ذلك، فالقائمة تُضاف إلى الجدار الناري ولا تحل محله. تُحفظ في الملف `allowed.txt` في دليل البيانات، عنوان أو شبكة في كل سطر، وتُقرأ عند البدء.
 
 يحتفظ المجمّع بكمية محدودة من الحالة. عبر جميع مصدّري NetFlow وIPFIX معًا يحتفظ بما لا يزيد على 100,000 قالب و1,048,576 حقل قالب و32 MB من مجموعات البيانات التي تنتظر قالبها، وبما لا يزيد على 250,000 سجل ينتظر معدّل أخذ العينات؛ وتحتفظ جلسة المصدِّر الواحدة بما لا يزيد على 512 قالبًا، ولا يجوز لعنوان مصدر واحد أن يفتح أكثر من 256 نطاق مراقبة. يتّسع الجدول لـ 10,000 مصدِّر (وكلاء sFlow: 10,000، وبحد أقصى 1,024 من عنوان مصدر واحد). وعندما يمتلئ، يترك المصدِّر الذي لم يسلّم أي سجل مكانه لمصدِّر جديد، وكذلك المصدِّر الصامت لأكثر من 10 دقائق. أما المصدِّرون الذين يسلّمون السجلات فيحتفظون بمكانهم.
 

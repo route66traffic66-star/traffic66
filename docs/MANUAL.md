@@ -172,13 +172,22 @@ softflowd -i eth0 -n 192.0.2.50:2055 -v 9 -t maxlife=60
 ### Open the firewall
 
 ```
-sudo firewall-cmd --permanent --add-port={6343,2055,4739}/udp --add-port=8066/tcp && sudo firewall-cmd --reload   # RHEL, Fedora
-sudo ufw allow proto udp to any port 6343,2055,4739 && sudo ufw allow 8066/tcp                          # Ubuntu, Debian
-New-NetFirewallRule -DisplayName traffic66 -Direction Inbound -Protocol UDP -LocalPort 6343,2055,4739 -Action Allow   # Windows
+# 192.0.2.0/24 stands for the network of the exporting devices
+for p in 6343 2055 4739; do sudo firewall-cmd --permanent --add-rich-rule="rule family=ipv4 source address=192.0.2.0/24 port port=$p protocol=udp accept"; done   # RHEL, Fedora
+sudo firewall-cmd --permanent --add-port=8066/tcp && sudo firewall-cmd --reload
+sudo ufw allow proto udp from 192.0.2.0/24 to any port 6343,2055,4739 && sudo ufw allow 8066/tcp        # Ubuntu, Debian
+New-NetFirewallRule -DisplayName traffic66 -Direction Inbound -Protocol UDP -LocalPort 6343,2055,4739 -RemoteAddress 192.0.2.0/24 -Action Allow   # Windows
 New-NetFirewallRule -DisplayName traffic66-web -Direction Inbound -Protocol TCP -LocalPort 8066 -Action Allow
+
+# the ports were opened to everyone before: take that back
+sudo firewall-cmd --permanent --remove-port={6343,2055,4739}/udp && sudo firewall-cmd --reload          # RHEL, Fedora
+sudo ufw delete allow proto udp to any port 6343,2055,4739                                              # Ubuntu, Debian
+Set-NetFirewallRule -DisplayName traffic66 -RemoteAddress 192.0.2.0/24                                  # Windows
 ```
 
-Allow the collector ports only from the devices that export to this server.
+Allow the collector ports only from the devices that export to this server. UDP source addresses can be forged, so whoever reaches these ports can send made-up traffic. A filter at the edge of your network that refuses your own addresses from outside keeps out the datagrams that carry a device's address.
+
+**Allowed devices.** The collector can also refuse by itself. On the **Settings** page, under **Allowed devices**, an administrator lists the addresses and networks to read. While the list is empty every sender is read, so the first device needs no entry. **Choose devices** shows the addresses that have sent data since the start; those that are named in the inventory or keep sending are ticked. Look through them before you turn the list on, as forged addresses may be among them. From then on a datagram from any other address is dropped on arrival, and the page shows the refused senders, each with a button to allow it: that is how a device is added later. What counts is the address a datagram comes from, for sFlow too, not the agent address inside it; for devices behind a relay, list the relay. A forged datagram that carries a listed address is still read, so the list comes on top of the firewall and not in its place. It is kept in `allowed.txt` in the data directory, one address or network per line, and read at the start.
 
 The collector keeps a bounded amount of state. Across all NetFlow and IPFIX exporters together it holds at most 100 000 templates, 1 048 576 template fields and 32 MB of data sets waiting for their template, and at most 250 000 records waiting for a sampling rate; one exporter session holds at most 512 templates, and one source address may open at most 256 observation domains. The table takes 10 000 exporters (sFlow agents: 10 000, at most 1 024 from one source address). When it is full, an exporter that has delivered no record gives its place to a new one, and so does one silent for more than 10 minutes. Exporters that deliver records keep their place.
 

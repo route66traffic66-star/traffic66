@@ -188,13 +188,22 @@ softflowd -i eth0 -n 192.0.2.50:2055 -v 9 -t maxlife=60
 ### Abrir o firewall
 
 ```
-sudo firewall-cmd --permanent --add-port={6343,2055,4739}/udp --add-port=8066/tcp && sudo firewall-cmd --reload   # RHEL, Fedora
-sudo ufw allow proto udp to any port 6343,2055,4739 && sudo ufw allow 8066/tcp                          # Ubuntu, Debian
-New-NetFirewallRule -DisplayName traffic66 -Direction Inbound -Protocol UDP -LocalPort 6343,2055,4739 -Action Allow   # Windows
+# 192.0.2.0/24 stands for the network of the exporting devices
+for p in 6343 2055 4739; do sudo firewall-cmd --permanent --add-rich-rule="rule family=ipv4 source address=192.0.2.0/24 port port=$p protocol=udp accept"; done   # RHEL, Fedora
+sudo firewall-cmd --permanent --add-port=8066/tcp && sudo firewall-cmd --reload
+sudo ufw allow proto udp from 192.0.2.0/24 to any port 6343,2055,4739 && sudo ufw allow 8066/tcp        # Ubuntu, Debian
+New-NetFirewallRule -DisplayName traffic66 -Direction Inbound -Protocol UDP -LocalPort 6343,2055,4739 -RemoteAddress 192.0.2.0/24 -Action Allow   # Windows
 New-NetFirewallRule -DisplayName traffic66-web -Direction Inbound -Protocol TCP -LocalPort 8066 -Action Allow
+
+# the ports were opened to everyone before: take that back
+sudo firewall-cmd --permanent --remove-port={6343,2055,4739}/udp && sudo firewall-cmd --reload          # RHEL, Fedora
+sudo ufw delete allow proto udp to any port 6343,2055,4739                                              # Ubuntu, Debian
+Set-NetFirewallRule -DisplayName traffic66 -RemoteAddress 192.0.2.0/24                                  # Windows
 ```
 
-Permita as portas do coletor apenas a partir dos dispositivos que exportam para este servidor.
+Permita as portas do coletor apenas a partir dos dispositivos que exportam para este servidor. Um endereço de origem UDP pode ser falsificado, por isso quem alcança estas portas pode enviar tráfego inventado. Os datagramas que trazem o endereço de um equipamento são detidos por um filtro na borda da sua rede que recuse os seus próprios endereços vindos de fora.
+
+**Equipamentos permitidos.** O próprio coletor também pode recusar. Na página **Configurações**, em **Equipamentos permitidos**, um administrador indica os endereços e redes a ler. Enquanto a lista está vazia, todos os remetentes são lidos, pelo que o primeiro equipamento não precisa de entrada. **Escolher equipamentos** mostra os endereços que enviaram dados desde o início; estão marcados os que têm nome no inventário e os que enviam continuamente. Reveja-os antes de ligar a lista, pois pode haver endereços falsificados entre eles. A partir daí, um datagrama de qualquer outro endereço é descartado à chegada, e a página mostra os remetentes recusados, cada um com um botão para o permitir: é assim que se acrescenta um equipamento mais tarde. O que conta é o endereço de onde vem o datagrama, também no sFlow, e não o endereço de agente que traz dentro; para equipamentos atrás de um relé, indique o relé. Um datagrama falsificado com um endereço da lista continua a ser lido, pelo que a lista se soma à firewall e não a substitui. É guardada em `allowed.txt` no diretório de dados, um endereço ou rede por linha, e lida no início.
 
 O coletor mantém uma quantidade limitada de estado. Somando todos os exportadores NetFlow e IPFIX, ele guarda no máximo 100.000 templates, 1.048.576 campos de template e 32 MB de conjuntos de dados à espera do seu template, e no máximo 250.000 registros à espera de uma taxa de amostragem; uma sessão de exportador guarda no máximo 512 templates, e um endereço de origem pode abrir no máximo 256 domínios de observação. A tabela comporta 10.000 exportadores (agentes sFlow: 10.000, no máximo 1.024 a partir de um mesmo endereço de origem). Quando está cheia, um exportador que não entregou nenhum registro cede o lugar a um novo, e o mesmo vale para um que ficou em silêncio por mais de 10 minutos. Os exportadores que entregam registros mantêm o seu lugar.
 

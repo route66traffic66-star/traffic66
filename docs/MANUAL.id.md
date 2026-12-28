@@ -188,13 +188,22 @@ softflowd -i eth0 -n 192.0.2.50:2055 -v 9 -t maxlife=60
 ### Buka firewall
 
 ```
-sudo firewall-cmd --permanent --add-port={6343,2055,4739}/udp --add-port=8066/tcp && sudo firewall-cmd --reload   # RHEL, Fedora
-sudo ufw allow proto udp to any port 6343,2055,4739 && sudo ufw allow 8066/tcp                          # Ubuntu, Debian
-New-NetFirewallRule -DisplayName traffic66 -Direction Inbound -Protocol UDP -LocalPort 6343,2055,4739 -Action Allow   # Windows
+# 192.0.2.0/24 stands for the network of the exporting devices
+for p in 6343 2055 4739; do sudo firewall-cmd --permanent --add-rich-rule="rule family=ipv4 source address=192.0.2.0/24 port port=$p protocol=udp accept"; done   # RHEL, Fedora
+sudo firewall-cmd --permanent --add-port=8066/tcp && sudo firewall-cmd --reload
+sudo ufw allow proto udp from 192.0.2.0/24 to any port 6343,2055,4739 && sudo ufw allow 8066/tcp        # Ubuntu, Debian
+New-NetFirewallRule -DisplayName traffic66 -Direction Inbound -Protocol UDP -LocalPort 6343,2055,4739 -RemoteAddress 192.0.2.0/24 -Action Allow   # Windows
 New-NetFirewallRule -DisplayName traffic66-web -Direction Inbound -Protocol TCP -LocalPort 8066 -Action Allow
+
+# the ports were opened to everyone before: take that back
+sudo firewall-cmd --permanent --remove-port={6343,2055,4739}/udp && sudo firewall-cmd --reload          # RHEL, Fedora
+sudo ufw delete allow proto udp to any port 6343,2055,4739                                              # Ubuntu, Debian
+Set-NetFirewallRule -DisplayName traffic66 -RemoteAddress 192.0.2.0/24                                  # Windows
 ```
 
-Izinkan port kolektor hanya dari perangkat yang mengekspor ke server ini.
+Izinkan port kolektor hanya dari perangkat yang mengekspor ke server ini. Alamat sumber UDP bisa dipalsukan, jadi siapa pun yang dapat menjangkau port ini bisa mengirim trafik palsu. Datagram yang memakai alamat perangkat Anda ditahan oleh filter di tepi jaringan yang menolak alamat Anda sendiri dari luar.
+
+**Perangkat yang diizinkan.** Kolektor sendiri juga dapat menolak. Di halaman **Pengaturan**, pada **Perangkat yang diizinkan**, administrator mendaftarkan alamat dan jaringan yang dibaca. Selama daftar kosong, semua pengirim dibaca, jadi perangkat pertama tidak perlu didaftarkan. **Pilih perangkat** menampilkan alamat yang telah mengirim data sejak dimulai; yang bernama di inventaris dan yang terus mengirim sudah dicentang. Periksa satu per satu sebelum mengaktifkan daftar, karena alamat palsu mungkin ada di antaranya. Setelah itu datagram dari alamat lain dibuang saat tiba, dan halaman menampilkan pengirim yang ditolak, masing-masing dengan tombol untuk mengizinkannya: begitulah perangkat ditambahkan kemudian. Yang dilihat adalah alamat asal datagram, juga untuk sFlow, bukan alamat agen di dalamnya; untuk perangkat di belakang relai, daftarkan relainya. Datagram palsu yang memakai alamat dalam daftar tetap dibaca, jadi daftar ini melengkapi firewall dan bukan penggantinya. Daftar disimpan di `allowed.txt` dalam direktori data, satu alamat atau jaringan per baris, dan dibaca saat mulai.
 
 Kolektor menyimpan status dalam jumlah terbatas. Untuk semua eksportir NetFlow dan IPFIX sekaligus, kolektor menyimpan paling banyak 100.000 template, 1.048.576 field template, dan 32 MB data set yang menunggu template-nya, serta paling banyak 250.000 record yang menunggu laju sampling; satu sesi eksportir menyimpan paling banyak 512 template, dan satu alamat sumber boleh membuka paling banyak 256 observation domain. Tabel menampung 10.000 eksportir (agen sFlow: 10.000, paling banyak 1.024 dari satu alamat sumber). Jika penuh, eksportir yang belum mengirim satu record pun menyerahkan tempatnya kepada eksportir baru, begitu pula eksportir yang diam lebih dari 10 menit. Eksportir yang mengirim record tetap mempertahankan tempatnya.
 

@@ -86,7 +86,9 @@ settings, through `POST /api/tokens` or with `traffic66 gen-token`, sent as
 is kept. A token may carry an expiry (`expires_at` or `expires_in_days` when
 it is made, `-days` on the command line); after it, the token is refused with
 `401 token_expired`. Tokens are listed, made and revoked from a signed-in
-session only, and accounts made, reset and deleted (`/api/users`): a token of
+session only, accounts made, reset and deleted (`/api/users`), and the
+directory people sign in with set and tested (`/api/ldap`), and the
+allow-list of senders changed (`/api/sources/allow`): a token of
 either scope gets `403 session_required` there, so a leaked token cannot leave
 behind a way in that outlives it. The read-only accounts of customers
 (`/api/readonly`) can be managed with a `write` token. A browser session is not meant
@@ -164,6 +166,8 @@ an API token, and a `read` token may only `GET`.
 | GET | `/api/sources` | the exporters sending to the collectors |
 | POST | `/api/sources/block` | ignore an exporter (administrator) |
 | DELETE | `/api/sources/block` | stop ignoring an exporter (administrator) |
+| POST | `/api/sources/allow` | add to the allow-list; with its first entry, only listed senders are read (administrator, signed in; not a token) |
+| DELETE | `/api/sources/allow` | take an entry off the allow-list; without entries, every sender is read (administrator, signed in; not a token) |
 | POST | `/api/resolve` | names of addresses: of the host or the device in the inventory, else from reverse DNS |
 | GET | `/api/inventory` | the inventory file: product lines, pools, groups, limits (licence) |
 | POST | `/api/inventory` | replace the inventory file (administrator, licence) |

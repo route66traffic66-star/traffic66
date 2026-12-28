@@ -3,6 +3,14 @@
 The release notes on GitHub are taken from this file: the section whose
 heading is the version number.
 
+## 2.34.0
+
+- **New: an allow-list of the devices whose flow data is read.** Under Settings, Allowed devices, an administrator lists the addresses and networks to read; while the list is empty every sender is read. From the first entry on, a datagram from any other address is dropped on arrival and the refused senders are shown, each with a button to allow it. The list is kept in `allowed.txt` in the data directory; a file that cannot be read stops the start rather than reading everyone. Changing the list needs a person signed in, not an API token.
+- **Fix: traffic counted twice where sFlow and NetFlow devices stand in a row,** and a device's own figures doubled by its second report. The same traffic is now counted once.
+- **Fix: a flow multiplied by the sampling rate of another sampler.** A sampler that has not declared its rate waits for its own declaration instead of borrowing another's.
+- **The TOP table shows the share of all traffic,** not only of the rows listed.
+- **Security: API tokens cannot change the directory people sign in with.** Setting and testing it needs a person signed in, like making accounts and tokens.
+
 ## 2.33.1
 
 - **Security: the directory (LDAP) settings are stricter.** The stored password of the service account is used only for the server it was entered for: type it again after changing the server address or allowing an unencrypted connection. Testing the connection now needs the same licence as using it.

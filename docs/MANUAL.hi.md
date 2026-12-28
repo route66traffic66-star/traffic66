@@ -187,13 +187,22 @@ softflowd -i eth0 -n 192.0.2.50:2055 -v 9 -t maxlife=60
 ### फ़ायरवॉल खोलें
 
 ```
-sudo firewall-cmd --permanent --add-port={6343,2055,4739}/udp --add-port=8066/tcp && sudo firewall-cmd --reload   # RHEL, Fedora
-sudo ufw allow proto udp to any port 6343,2055,4739 && sudo ufw allow 8066/tcp                          # Ubuntu, Debian
-New-NetFirewallRule -DisplayName traffic66 -Direction Inbound -Protocol UDP -LocalPort 6343,2055,4739 -Action Allow   # Windows
+# 192.0.2.0/24 stands for the network of the exporting devices
+for p in 6343 2055 4739; do sudo firewall-cmd --permanent --add-rich-rule="rule family=ipv4 source address=192.0.2.0/24 port port=$p protocol=udp accept"; done   # RHEL, Fedora
+sudo firewall-cmd --permanent --add-port=8066/tcp && sudo firewall-cmd --reload
+sudo ufw allow proto udp from 192.0.2.0/24 to any port 6343,2055,4739 && sudo ufw allow 8066/tcp        # Ubuntu, Debian
+New-NetFirewallRule -DisplayName traffic66 -Direction Inbound -Protocol UDP -LocalPort 6343,2055,4739 -RemoteAddress 192.0.2.0/24 -Action Allow   # Windows
 New-NetFirewallRule -DisplayName traffic66-web -Direction Inbound -Protocol TCP -LocalPort 8066 -Action Allow
+
+# the ports were opened to everyone before: take that back
+sudo firewall-cmd --permanent --remove-port={6343,2055,4739}/udp && sudo firewall-cmd --reload          # RHEL, Fedora
+sudo ufw delete allow proto udp to any port 6343,2055,4739                                              # Ubuntu, Debian
+Set-NetFirewallRule -DisplayName traffic66 -RemoteAddress 192.0.2.0/24                                  # Windows
 ```
 
-कलेक्टर पोर्ट केवल उन डिवाइसों से खोलें जो इस सर्वर को डेटा भेजते हैं।
+कलेक्टर पोर्ट केवल उन डिवाइसों से खोलें जो इस सर्वर को डेटा भेजते हैं। UDP स्रोत पता जाली हो सकता है, इसलिए जो भी इन पोर्ट तक पहुँच सकता है वह मनगढ़ंत ट्रैफ़िक भेज सकता है। जिन डेटाग्राम पर आपके किसी डिवाइस का पता हो, उन्हें नेटवर्क के किनारे का वह फ़िल्टर रोकता है जो बाहर से आने वाले आपके अपने पतों को अस्वीकार करे।
+
+**अनुमति वाले डिवाइस।** कलेक्टर ख़ुद भी अस्वीकार कर सकता है। **सेटिंग्स** पेज पर **अनुमति वाले डिवाइस** में व्यवस्थापक वे पते और नेटवर्क लिखता है जिन्हें पढ़ना है। जब तक सूची ख़ाली है, हर भेजनेवाला पढ़ा जाता है, इसलिए पहले डिवाइस को दर्ज करने की ज़रूरत नहीं। **डिवाइस चुनें** उन पतों को दिखाता है जिन्होंने शुरू होने के बाद डेटा भेजा है; जिनका नाम इन्वेंटरी में है और जो लगातार भेज रहे हैं, वे पहले से चुने हुए हैं। सूची चालू करने से पहले इन्हें जाँच लें, इनमें जाली पते हो सकते हैं। इसके बाद किसी भी दूसरे पते का डेटाग्राम आते ही गिरा दिया जाता है, और पेज अस्वीकृत भेजनेवालों को दिखाता है, हर एक के साथ अनुमति देने का बटन: बाद में डिवाइस इसी तरह जोड़ा जाता है। देखा वह पता जाता है जहाँ से डेटाग्राम आया, sFlow में भी, उसके भीतर लिखा एजेंट पता नहीं; रिले के पीछे के डिवाइस के लिए रिले का पता लिखें। सूची के किसी पते वाला जाली डेटाग्राम फिर भी पढ़ा जाता है, इसलिए यह सूची फ़ायरवॉल के साथ है, उसकी जगह नहीं। यह डेटा डायरेक्टरी में `allowed.txt` में रखी जाती है, हर पंक्ति में एक पता या नेटवर्क, और शुरू होते समय पढ़ी जाती है।
 
 कलेक्टर सीमित मात्रा में स्टेट रखता है। सभी NetFlow और IPFIX एक्सपोर्टर को मिलाकर वह अधिकतम 1,00,000 टेम्पलेट, 10,48,576 टेम्पलेट फ़ील्ड और अपने टेम्पलेट की प्रतीक्षा कर रहे 32 MB डेटा सेट रखता है, और सैंपलिंग रेट की प्रतीक्षा कर रहे अधिकतम 2,50,000 रिकॉर्ड रखता है; एक एक्सपोर्टर सत्र अधिकतम 512 टेम्पलेट रखता है, और एक सोर्स एड्रेस अधिकतम 256 ऑब्ज़र्वेशन डोमेन खोल सकता है। तालिका में 10,000 एक्सपोर्टर आते हैं (sFlow एजेंट: 10,000, एक सोर्स एड्रेस से अधिकतम 1,024)। तालिका भर जाने पर, जिस एक्सपोर्टर ने कोई रिकॉर्ड नहीं भेजा वह नए एक्सपोर्टर के लिए अपनी जगह छोड़ देता है, और 10 मिनट से अधिक समय से चुप रहने वाला एक्सपोर्टर भी। जो एक्सपोर्टर रिकॉर्ड भेजते रहते हैं वे अपनी जगह बनाए रखते हैं।
 

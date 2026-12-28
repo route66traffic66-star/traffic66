@@ -189,13 +189,22 @@ softflowd -i eth0 -n 192.0.2.50:2055 -v 9 -t maxlife=60
 ### فائر وال کھولیں
 
 ```
-sudo firewall-cmd --permanent --add-port={6343,2055,4739}/udp --add-port=8066/tcp && sudo firewall-cmd --reload   # RHEL, Fedora
-sudo ufw allow proto udp to any port 6343,2055,4739 && sudo ufw allow 8066/tcp                          # Ubuntu, Debian
-New-NetFirewallRule -DisplayName traffic66 -Direction Inbound -Protocol UDP -LocalPort 6343,2055,4739 -Action Allow   # Windows
+# 192.0.2.0/24 stands for the network of the exporting devices
+for p in 6343 2055 4739; do sudo firewall-cmd --permanent --add-rich-rule="rule family=ipv4 source address=192.0.2.0/24 port port=$p protocol=udp accept"; done   # RHEL, Fedora
+sudo firewall-cmd --permanent --add-port=8066/tcp && sudo firewall-cmd --reload
+sudo ufw allow proto udp from 192.0.2.0/24 to any port 6343,2055,4739 && sudo ufw allow 8066/tcp        # Ubuntu, Debian
+New-NetFirewallRule -DisplayName traffic66 -Direction Inbound -Protocol UDP -LocalPort 6343,2055,4739 -RemoteAddress 192.0.2.0/24 -Action Allow   # Windows
 New-NetFirewallRule -DisplayName traffic66-web -Direction Inbound -Protocol TCP -LocalPort 8066 -Action Allow
+
+# the ports were opened to everyone before: take that back
+sudo firewall-cmd --permanent --remove-port={6343,2055,4739}/udp && sudo firewall-cmd --reload          # RHEL, Fedora
+sudo ufw delete allow proto udp to any port 6343,2055,4739                                              # Ubuntu, Debian
+Set-NetFirewallRule -DisplayName traffic66 -RemoteAddress 192.0.2.0/24                                  # Windows
 ```
 
-کلیکٹر پورٹس صرف ان آلات سے کھولیں جو اس سرور کو ڈیٹا بھیجتے ہیں۔
+کلیکٹر پورٹس صرف ان آلات سے کھولیں جو اس سرور کو ڈیٹا بھیجتے ہیں۔ UDP کا سورس پتہ جعلی ہو سکتا ہے، اِس لیے جو بھی اِن پورٹس تک پہنچ سکتا ہے وہ من گھڑت ٹریفک بھیج سکتا ہے۔ جن ڈیٹاگرام پر آپ کے کسی آلے کا پتہ ہو، اُنہیں نیٹ ورک کے کنارے کا وہ فلٹر روکتا ہے جو باہر سے آنے والے آپ کے اپنے پتوں کو مسترد کرے۔
+
+**اجازت یافتہ آلات۔** کلیکٹر خود بھی مسترد کر سکتا ہے۔ **ترتیبات** صفحے پر **اجازت یافتہ آلات** میں منتظم وہ پتے اور نیٹ ورک درج کرتا ہے جنہیں پڑھنا ہے۔ جب تک فہرست خالی ہے، ہر بھیجنے والا پڑھا جاتا ہے، اِس لیے پہلے آلے کے اندراج کی ضرورت نہیں۔ **آلات چنیں** وہ پتے دکھاتا ہے جنہوں نے شروع ہونے کے بعد ڈیٹا بھیجا ہے؛ جن کا نام رجسٹر میں ہے اور جو مسلسل بھیج رہے ہیں، وہ پہلے سے چنے ہوئے ہیں۔ فہرست چالو کرنے سے پہلے اِنہیں دیکھ لیں، اِن میں جعلی پتے ہو سکتے ہیں۔ اِس کے بعد کسی بھی دوسرے پتے کا ڈیٹاگرام پہنچتے ہی گرا دیا جاتا ہے، اور صفحہ مسترد بھیجنے والوں کو دکھاتا ہے، ہر ایک کے ساتھ اجازت دینے کا بٹن: بعد میں آلہ اِسی طرح شامل کیا جاتا ہے۔ دیکھا وہ پتہ جاتا ہے جہاں سے ڈیٹاگرام آیا، sFlow میں بھی، اُس کے اندر لکھا ایجنٹ پتہ نہیں؛ ریلے کے پیچھے کے آلات کے لیے ریلے کا پتہ درج کریں۔ فہرست کے کسی پتے والا جعلی ڈیٹاگرام پھر بھی پڑھا جاتا ہے، اِس لیے یہ فہرست فائر وال کے ساتھ ہے، اُس کی جگہ نہیں۔ یہ ڈیٹا ڈائریکٹری کی فائل `allowed.txt` میں رکھی جاتی ہے، فی سطر ایک پتہ یا نیٹ ورک، اور شروع ہوتے وقت پڑھی جاتی ہے۔
 
 کلیکٹر محدود مقدار میں اسٹیٹ رکھتا ہے۔ تمام NetFlow اور IPFIX ایکسپورٹرز کو ملا کر وہ زیادہ سے زیادہ 100,000 ٹیمپلیٹس، 1,048,576 ٹیمپلیٹ فیلڈز اور اپنے ٹیمپلیٹ کے منتظر 32 MB ڈیٹا سیٹس رکھتا ہے، اور سیمپلنگ ریٹ کے منتظر زیادہ سے زیادہ 250,000 ریکارڈز رکھتا ہے؛ ایک ایکسپورٹر سیشن زیادہ سے زیادہ 512 ٹیمپلیٹس رکھتا ہے، اور ایک سورس ایڈریس زیادہ سے زیادہ 256 آبزرویشن ڈومینز کھول سکتا ہے۔ ٹیبل میں 10,000 ایکسپورٹرز سماتے ہیں (sFlow ایجنٹس: 10,000، ایک سورس ایڈریس سے زیادہ سے زیادہ 1,024)۔ ٹیبل بھر جانے پر، جس ایکسپورٹر نے کوئی ریکارڈ نہیں بھیجا وہ نئے ایکسپورٹر کے لیے اپنی جگہ چھوڑ دیتا ہے، اور 10 منٹ سے زیادہ خاموش رہنے والا ایکسپورٹر بھی ایسا ہی کرتا ہے۔ جو ایکسپورٹرز ریکارڈ بھیجتے رہتے ہیں وہ اپنی جگہ برقرار رکھتے ہیں۔
 

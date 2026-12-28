@@ -181,13 +181,22 @@ softflowd -i eth0 -n 192.0.2.50:2055 -v 9 -t maxlife=60
 ### ファイアウォールを開ける
 
 ```
-sudo firewall-cmd --permanent --add-port={6343,2055,4739}/udp --add-port=8066/tcp && sudo firewall-cmd --reload   # RHEL, Fedora
-sudo ufw allow proto udp to any port 6343,2055,4739 && sudo ufw allow 8066/tcp                          # Ubuntu, Debian
-New-NetFirewallRule -DisplayName traffic66 -Direction Inbound -Protocol UDP -LocalPort 6343,2055,4739 -Action Allow   # Windows
+# 192.0.2.0/24 stands for the network of the exporting devices
+for p in 6343 2055 4739; do sudo firewall-cmd --permanent --add-rich-rule="rule family=ipv4 source address=192.0.2.0/24 port port=$p protocol=udp accept"; done   # RHEL, Fedora
+sudo firewall-cmd --permanent --add-port=8066/tcp && sudo firewall-cmd --reload
+sudo ufw allow proto udp from 192.0.2.0/24 to any port 6343,2055,4739 && sudo ufw allow 8066/tcp        # Ubuntu, Debian
+New-NetFirewallRule -DisplayName traffic66 -Direction Inbound -Protocol UDP -LocalPort 6343,2055,4739 -RemoteAddress 192.0.2.0/24 -Action Allow   # Windows
 New-NetFirewallRule -DisplayName traffic66-web -Direction Inbound -Protocol TCP -LocalPort 8066 -Action Allow
+
+# the ports were opened to everyone before: take that back
+sudo firewall-cmd --permanent --remove-port={6343,2055,4739}/udp && sudo firewall-cmd --reload          # RHEL, Fedora
+sudo ufw delete allow proto udp to any port 6343,2055,4739                                              # Ubuntu, Debian
+Set-NetFirewallRule -DisplayName traffic66 -RemoteAddress 192.0.2.0/24                                  # Windows
 ```
 
-コレクターのポートは、このサーバーへエクスポートする機器からのみ許可してください。
+コレクターのポートは、このサーバーへエクスポートする機器からのみ許可してください。UDP の送信元アドレスは偽装できるため、これらのポートに到達できる相手なら誰でも偽の通信量を送り込めます。機器のアドレスを名乗るデータグラムは、自社のアドレスを持つ外部からの通信をネットワークの境界で拒否すれば防げます。
+
+**許可する機器。** コレクター自身でも拒否できます。管理者は**設定**ページの**許可する機器**に、読み取るアドレスとネットワークを登録します。一覧が空の間はどの送信元も読むので、最初の機器に登録は要りません。**機器を選ぶ**を押すと、起動後にデータを送ってきたアドレスが表示され、台帳に名前があるものと送り続けているものに印が付いています。偽装されたアドレスが混じっている可能性があるため、有効にする前に一つずつ確認してください。有効にした後は、それ以外のアドレスからのデータグラムを受信時に破棄し、拒否した送信元をページに表示します。それぞれに許可ボタンがあり、後から機器を追加するときに使います。判定に使うのはデータグラムの送信元アドレスで、sFlow でも、中に書かれたエージェントアドレスではありません。中継を経由する機器では、中継のアドレスを登録してください。一覧にあるアドレスを名乗る偽のデータグラムは読まれるため、この一覧はファイアウォールの代わりではなく、それに加えて使うものです。一覧はデータディレクトリの `allowed.txt` に 1 行に 1 つのアドレスまたはネットワークで保存され、起動時に読み込まれます。
 
 コレクターが保持する状態の量には上限があります。NetFlow と IPFIX のすべてのエクスポーターを合計して、テンプレートは最大 100,000 個、テンプレートフィールドは最大 1,048,576 個、テンプレートを待つデータセットは最大 32 MB、サンプリングレートを待つレコードは最大 250,000 件まで保持します。1 つのエクスポーターセッションが保持できるテンプレートは最大 512 個で、1 つの送信元アドレスが開けるオブザベーションドメインは最大 256 個です。テーブルには 10,000 台のエクスポーターを登録できます(sFlow エージェントは 10,000 台、1 つの送信元アドレスからは最大 1,024 台)。テーブルが満杯になると、レコードをまだ 1 件も送っていないエクスポーターは新しいエクスポーターに場所を譲り、10 分を超えて無通信のエクスポーターも同様に譲ります。レコードを送り続けているエクスポーターは場所を保持します。
 

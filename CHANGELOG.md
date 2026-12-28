@@ -3,6 +3,11 @@
 The release notes on GitHub are taken from this file: the section whose
 heading is the version number.
 
+## 2.34.9
+
+- Security: strengthened session and credential handling, so signing out takes effect at once and long-lived link keys are managed only from a signed-in page.
+- Fix: concurrent updates to accounts, tokens and branding no longer race or leave the saved state behind the page.
+
 ## 2.34.8
 
 - No change to the program. The macOS test run moved to where its minutes are free, and the SNMPv3 test now asks the agent which signing methods it supports instead of failing on the ones it was built without.

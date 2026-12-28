@@ -3,6 +3,11 @@
 The release notes on GitHub are taken from this file: the section whose
 heading is the version number.
 
+## 2.34.2
+
+- **Fix: the allow-list keeps what it could not read.** A line in `allowed.txt` that cannot be read is kept in the file as a comment when the list is saved from the page, instead of vanishing, and the file is now readable only by its owner. A device heard from under its IPv4-mapped address matches its IPv4 entry, and changing an entry's note no longer loses the datagrams counted meanwhile.
+- Fix: strengthened the counting of sampled flow records whose rate is not declared, so loss compensation applies there as it does everywhere else.
+
 ## 2.34.1
 
 - **Fix: an allow-list written by hand with more entries than the limit locked itself.** Changing the note of an entry already on it was refused; now only adding past the limit is. A line in `allowed.txt` too long to read still stops the start, and the error now names the line.

@@ -249,6 +249,7 @@
 "alw.first": "First seen",
 "alw.forged": "A UDP source address can be forged, so a datagram that carries a listed address is read whoever sent it. Admit only your devices' network to the collector ports in your firewall too.",
 "alw.bad": "Not an address or network: {v}",
+"alw.unread": "allowed.txt: {n} lines hold no address or network and are not used. They are kept in the file.",
 "src.title": "Sources",
 "src.sub": "Sending status, decoding status and sampling-rate accuracy for every device",
 "src.listeners": "Listening on",

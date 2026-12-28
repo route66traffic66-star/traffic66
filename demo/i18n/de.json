@@ -249,6 +249,7 @@
 "alw.first": "Zuerst gesehen",
 "alw.forged": "UDP-Absenderadressen lassen sich fälschen: Ein Datagramm mit einer Adresse von der Liste wird gelesen, wer immer es gesendet hat. Lassen Sie auch in Ihrer Firewall nur das Netz Ihrer Geräte an die Collector-Ports.",
 "alw.bad": "Keine Adresse und kein Netz: {v}",
+"alw.unread": "allowed.txt: {n} Zeilen enthalten keine Adresse und kein Netzwerk und werden nicht verwendet. Sie bleiben in der Datei erhalten.",
 "src.title": "Quellen",
 "src.sub": "Sendet jedes Gerät, lässt es sich dekodieren, stimmt die Abtastrate",
 "src.listeners": "Lauscht auf",

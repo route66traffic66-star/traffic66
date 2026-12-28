@@ -417,7 +417,7 @@ iface  192.0.2.1 3     ISP uplink speed=1000000000 tag=uplink default
 host   10.10.3.27      Finance PC
 snmp   192.0.2.1       public                       # read counters over SNMPv2c
 snmp   192.0.2.9       s3cret  10.99.0.9:161        # other management address
-product Shop vip=203.0.113.10,203.0.113.11  # ایک ساتھ بل ہونے والی لائن (Enterprise, MSP)
+product Shop vip=203.0.113.10,203.0.113.11  # ایک ساتھ بل ہونے والی لائن (استعمال: Enterprise, MSP؛ صارفین کی بلنگ: MSP)
 product Acme vip=198.51.100.0/23  # پورے نیٹ ورک والا گاہک، زیادہ سے زیادہ 4,096 پتے
 ```
 

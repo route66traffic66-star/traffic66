@@ -373,7 +373,7 @@ iface  192.0.2.1 3     ISP uplink speed=1000000000 tag=uplink default
 host   10.10.3.27      Finance PC
 snmp   192.0.2.1       public                       # read counters over SNMPv2c
 snmp   192.0.2.9       s3cret  10.99.0.9:161        # other management address
-product Shop vip=203.0.113.10,203.0.113.11  # 合并计费的产品线（企业版、MSP 版）
+product Shop vip=203.0.113.10,203.0.113.11  # 合并计费的产品线（用量统计：企业版、MSP 版；客户计费：MSP 版）
 product Acme vip=198.51.100.0/23  # 占用整段地址的客户，最多 4,096 个地址（16 个 C 段）
 ```
 

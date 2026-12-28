@@ -3490,7 +3490,7 @@ const allowSender = (x, who, last) => `<tr><td>${who}</td><td class="nw">${esc(x
 function allowPanel(a) {
   const heads = `<th>${esc(t('blk.col_addr'))}</th><th>${esc(t('col.proto'))}</th><th class="num">${esc(t('col.pkts'))}</th><th>${esc(t('alw.first'))}</th><th>${esc(t('col.last'))}</th>`;
   const more = a.senders_total > a.senders.length ? `<p class="muted" style="font-size:var(--fs-4);margin:8px 0 0">${esc(t('alw.more', {n: nf(a.senders_total - a.senders.length)}))}</p>` : '';
-  const note = `<p class="muted" style="font-size:var(--fs-4);margin:10px 0 0">${esc(t('alw.forged'))}</p>`;
+  const note = `<p class="muted" style="font-size:var(--fs-4);margin:10px 0 0">${esc(t('alw.forged'))}</p>` + (a.unread_total ? `<div style="margin:10px 0 0;font-size:var(--fs-4);overflow-wrap:anywhere"><p>${esc(t('alw.unread', {n: nf(a.unread_total)}))}</p><ul>${(a.unread || []).map(x => `<li><code dir="auto">${esc(x)}</code></li>`).join('')}</ul></div>` : '');
   if (!a.on) {
     return panel('c12', t('alw.title'), t('alw.off'), `<p style="margin:0 0 10px">${esc(t('alw.why'))}</p>
       <button class="btn" id="alwChoose">${esc(t('alw.choose'))}</button>
@@ -3498,13 +3498,14 @@ function allowPanel(a) {
       ${a.senders.length ? `<label class="slchk" style="margin:0 0 6px"><input type="checkbox" id="alwAll"> ${esc(t('alw.all'))}</label><table><tr>${heads}</tr>
         ${a.senders.map(x => allowSender(x, `<label><input type="checkbox" data-allowpick="${esc(x.address)}"${x.suggested ? ' checked' : ''}> ${allowWho(x)}</label>`, '')).join('')}</table>${more}` : ''}
       <div class="slform" style="margin-top:12px"><div class="afield slwide"><label for="alwAddr">${esc(t('alw.others'))}</label><input id="alwAddr" placeholder="192.0.2.7 198.51.100.0/24"></div>
+        <div class="afield"><label for="alwNote">${esc(t('blk.col_note'))}</label><input id="alwNote" maxlength="120"></div>
         <div class="afield"><button class="btn primary" id="alwStart">${esc(t('alw.start'))}</button></div></div>${note}</div>`);
   }
   return panel('c12', t('alw.title'), t('alw.on'), `<table><tr><th>${esc(t('blk.col_addr'))}</th><th>${esc(t('blk.col_note'))}</th><th>${esc(t('lg.added'))}</th><th class="num">${esc(t('col.pkts'))}</th><th>${esc(t('col.last'))}</th><th><span class="vh">#</span></th></tr>
       ${a.entries.map(e => `<tr><td>${allowWho(e)}</td><td>${esc(e.note || '')}</td>
         <td class="nw muted">${e.since && !e.since.startsWith('0001') ? esc(new Intl.DateTimeFormat(LANG, {dateStyle: 'short', timeStyle: 'short'}).format(new Date(e.since))) : ''}</td>
         <td class="num">${nf(e.datagrams)}</td><td class="nw muted">${e.last_seen ? esc(ago(Date.parse(e.last_seen))) : '—'}</td>
-        <td class="nw" style="text-align:end"><button class="btn sm" data-disallow="${esc(e.address)}">${esc(t('geo.remove'))}</button></td></tr>`).join('')}</table>
+        <td class="nw" style="text-align:end"><button class="btn sm" data-allownote="${esc(e.address)}" aria-label="${esc(t('emb.edit') + ' ' + t('blk.col_note') + ' ' + e.address)}">${esc(t('emb.edit'))}</button> <button class="btn sm" data-disallow="${esc(e.address)}">${esc(t('geo.remove'))}</button></td></tr>`).join('')}</table>
       <div class="slform" style="margin-top:12px"><div class="afield slwide"><label for="alwAddr">${esc(t('alw.others'))}</label><input id="alwAddr" placeholder="192.0.2.7 198.51.100.0/24"></div>
         <div class="afield"><label for="alwNote">${esc(t('blk.col_note'))}</label><input id="alwNote" maxlength="120"></div>
         <div class="afield"><button class="btn primary" id="alwAdd">${esc(t('nm.add'))}</button></div></div>${note}`)
@@ -3527,12 +3528,55 @@ function wireAllow(el, a) {
     const chosen = picks.filter(c => c.checked).map(c => c.dataset.allowpick), all = [...chosen, ...typed()];
     if (!all.length) { toast(t('alw.none')); return; }
     if (!confirm(t('alw.confirm_on', {n: nf(all.length), m: nf(a.senders_total - chosen.length)}))) return;
-    if (await send('POST', '', {addresses: all})) { toast(t('alw.on'), 4000); render(); }
+    const body = {addresses: all}, note = (el.querySelector('#alwNote')?.value || '').trim();
+    if (note) body.note = note;
+    if (await send('POST', '', body)) { toast(t('alw.on'), 4000); render(); }
   });
   on('#alwAdd', async () => {
     const all = typed();
     if (!all.length) { el.querySelector('#alwAddr').focus(); return; }
-    if (await send('POST', '', {addresses: all, note: el.querySelector('#alwNote').value.trim()})) { toast(t('src.saved')); render(); }
+    // An empty note here adds without changing the note of an entry already listed.
+    const body = {addresses: all}, note = el.querySelector('#alwNote').value.trim();
+    if (note) body.note = note;
+    if (await send('POST', '', body)) { toast(t('src.saved')); render(); }
+  });
+  el.querySelectorAll('[data-allownote]').forEach(b => b.onclick = () => {
+    const v = b.dataset.allownote, cell = b.closest('tr').children[1];
+    if (cell.querySelector('input')) { cell.querySelector('input').focus(); return; }
+    const entry = a.entries.find(e => e.address === v), old = entry?.note || '';
+    const box = document.createElement('div');
+    box.setAttribute('data-allownote-edit', '');
+    const input = document.createElement('input'), save = document.createElement('button'), cancel = document.createElement('button');
+    input.value = old;
+    input.maxLength = Math.max(120, old.length);
+    input.style.maxWidth = '100%';
+    input.setAttribute('aria-label', t('blk.col_note') + ' ' + v);
+    save.type = cancel.type = 'button';
+    save.className = 'btn sm primary'; save.textContent = t('src.save');
+    cancel.className = 'btn sm'; cancel.textContent = t('nm.cancel');
+    box.append(input, ' ', save, ' ', cancel);
+    cell.replaceChildren(box);
+    b.disabled = true;
+    const close = () => { cell.textContent = old; b.disabled = false; b.focus(); };
+    const submit = async () => {
+      if (save.disabled) return;
+      save.disabled = true;
+      try {
+        if (await send('POST', '', {addresses: [v], note: input.value.trim()})) { toast(t('src.saved')); render(); }
+      } catch (err) {
+        toast(String(err?.message || err), 6000);
+      } finally {
+        save.disabled = false;
+      }
+    };
+    save.onclick = submit;
+    cancel.onclick = close;
+    input.onkeydown = ev => {
+      if (ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); submit(); }
+      else if (ev.key === 'Escape') { ev.preventDefault(); close(); }
+    };
+    input.focus();
+    input.select();
   });
   el.querySelectorAll('[data-allow]').forEach(b => b.onclick = async () => { if (await send('POST', '', {addresses: [b.dataset.allow]})) { toast(t('src.saved')); render(); } });
   el.querySelectorAll('[data-disallow]').forEach(b => b.onclick = async () => {
@@ -4289,7 +4333,7 @@ function startTimers() {
     if (state.v === 'records' && state.rl) return;  // its own, faster beat
     if (!LIVE_VIEWS.has(state.v)) return;
     // nor while devices are being chosen for the allow-list
-    if (state.v === 'sources' && ($('#alwPick:not([hidden])') || $('#alwAddr')?.value)) return;
+    if (state.v === 'sources' && ($('#alwPick:not([hidden])') || $('#alwAddr')?.value || $('[data-allownote-edit]'))) return;
     const beat = REFRESH_MS[state.r];
     if (!beat || Date.now() - drawnAt < beat) return;  // a range in the past never moves
     render();

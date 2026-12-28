@@ -59,9 +59,48 @@ jobs:
           [[ "$VER" == "$first" ]] || { echo "::error::version $VER does not match the first CHANGELOG.md section $first"; exit 1; }
           if grep -q '^## Unreleased' CHANGELOG.md; then echo "::error::CHANGELOG.md still has an Unreleased section"; exit 1; fi
 
-  build:
+  # The private source repository's own CI can be stopped by its Actions
+  # billing; this gate runs the same checks here, where minutes are free,
+  # so no release ships without them. Logs stay free of source: only the
+  # tools' verdicts are printed.
+  gate:
     if: inputs.version != ''
     needs: check
+    runs-on: ubuntu-24.04
+    environment: release
+    env:
+      GOFLAGS: -buildvcs=false -tags=pro
+      T66_PRO: "1"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: githubflyideas/traffic66-src
+          ref: ${{ needs.check.outputs.sha }}
+          token: ${{ secrets.SRC_TOKEN }}
+          persist-credentials: false
+      - name: Registered features
+        run: |
+          bash overlay/apply.sh .
+          rm -rf overlay
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.27.5"
+          cache: false
+      - name: Vet and format
+        run: |
+          go vet ./...
+          out="$(gofmt -l .)"
+          if [[ -n "$out" ]]; then echo "::error::gofmt: $(echo "$out" | tr '\n' ' ')"; exit 1; fi
+      - name: Vulnerability scan
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          "$(go env GOPATH)/bin/govulncheck" ./...
+      - name: Test
+        run: go test -count=1 ./... > test.log 2>&1 || { grep -E -- '--- FAIL|panic:' test.log | head -20; exit 1; }
+
+  build:
+    if: inputs.version != ''
+    needs: [check, gate]
     environment: release
     strategy:
       fail-fast: false

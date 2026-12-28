@@ -3,6 +3,11 @@
 The release notes on GitHub are taken from this file: the section whose
 heading is the version number.
 
+## 2.34.5
+
+- **Fix: an emptied allow-list could stop the start.** Taking the last entry off on the page now leaves a list that starts empty, as the page said, even while the file still holds a line that cannot be read; that line is kept and warned about.
+- Fix: strengthened the counting of sampled flow records whose rate is not declared, so an undeclared rate is not estimated from another sampler's.
+
 ## 2.34.4
 
 - **Fix: the Allowed devices table pushed its Edit and Remove buttons out of sight** on a narrow window, and while a note was being edited. A long address or note now wraps inside its column, so the buttons and the Add form stay in the panel.

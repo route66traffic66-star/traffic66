@@ -3,6 +3,10 @@
 The release notes on GitHub are taken from this file: the section whose
 heading is the version number.
 
+## 2.34.4
+
+- **Fix: the Allowed devices table pushed its Edit and Remove buttons out of sight** on a narrow window, and while a note was being edited. A long address or note now wraps inside its column, so the buttons and the Add form stay in the panel.
+
 ## 2.34.3
 
 - **Fix: the allow-list file keeps its comments and unread lines as written,** in their place, when the list is changed from the page. A note can now be edited in place and cleared, adding devices in a batch no longer overwrites a note already there, and the page says how many lines of the file could not be read. An existing `allowed.txt` is made readable only by its owner at start.

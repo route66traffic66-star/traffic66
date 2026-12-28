@@ -3495,13 +3495,13 @@ function allowPanel(a) {
     return panel('c12', t('alw.title'), t('alw.off'), `<p style="margin:0 0 10px">${esc(t('alw.why'))}</p>
       <button class="btn" id="alwChoose">${esc(t('alw.choose'))}</button>
       <div id="alwPick" hidden><p class="muted" style="font-size:var(--fs-4);margin:0 0 8px">${esc(t('alw.pick'))}</p>
-      ${a.senders.length ? `<label class="slchk" style="margin:0 0 6px"><input type="checkbox" id="alwAll"> ${esc(t('alw.all'))}</label><table><tr>${heads}</tr>
+      ${a.senders.length ? `<label class="slchk" style="margin:0 0 6px"><input type="checkbox" id="alwAll"> ${esc(t('alw.all'))}</label><table class="alwtable"><tr>${heads}</tr>
         ${a.senders.map(x => allowSender(x, `<label><input type="checkbox" data-allowpick="${esc(x.address)}"${x.suggested ? ' checked' : ''}> ${allowWho(x)}</label>`, '')).join('')}</table>${more}` : ''}
       <div class="slform" style="margin-top:12px"><div class="afield slwide"><label for="alwAddr">${esc(t('alw.others'))}</label><input id="alwAddr" placeholder="192.0.2.7 198.51.100.0/24"></div>
         <div class="afield"><label for="alwNote">${esc(t('blk.col_note'))}</label><input id="alwNote" maxlength="120"></div>
         <div class="afield"><button class="btn primary" id="alwStart">${esc(t('alw.start'))}</button></div></div>${note}</div>`);
   }
-  return panel('c12', t('alw.title'), t('alw.on'), `<table><tr><th>${esc(t('blk.col_addr'))}</th><th>${esc(t('blk.col_note'))}</th><th>${esc(t('lg.added'))}</th><th class="num">${esc(t('col.pkts'))}</th><th>${esc(t('col.last'))}</th><th><span class="vh">#</span></th></tr>
+  return panel('c12', t('alw.title'), t('alw.on'), `<table class="alwtable alwent"><tr><th>${esc(t('blk.col_addr'))}</th><th>${esc(t('blk.col_note'))}</th><th>${esc(t('lg.added'))}</th><th class="num">${esc(t('col.pkts'))}</th><th>${esc(t('col.last'))}</th><th><span class="vh">#</span></th></tr>
       ${a.entries.map(e => `<tr><td>${allowWho(e)}</td><td>${esc(e.note || '')}</td>
         <td class="nw muted">${e.since && !e.since.startsWith('0001') ? esc(new Intl.DateTimeFormat(LANG, {dateStyle: 'short', timeStyle: 'short'}).format(new Date(e.since))) : ''}</td>
         <td class="num">${nf(e.datagrams)}</td><td class="nw muted">${e.last_seen ? esc(ago(Date.parse(e.last_seen))) : '—'}</td>
@@ -3509,7 +3509,7 @@ function allowPanel(a) {
       <div class="slform" style="margin-top:12px"><div class="afield slwide"><label for="alwAddr">${esc(t('alw.others'))}</label><input id="alwAddr" placeholder="192.0.2.7 198.51.100.0/24"></div>
         <div class="afield"><label for="alwNote">${esc(t('blk.col_note'))}</label><input id="alwNote" maxlength="120"></div>
         <div class="afield"><button class="btn primary" id="alwAdd">${esc(t('nm.add'))}</button></div></div>${note}`)
-    + (a.senders.length ? panel('c12', t('alw.refused'), t('alw.refused_sub'), `<table><tr>${heads}<th><span class="vh">#</span></th></tr>
+    + (a.senders.length ? panel('c12', t('alw.refused'), t('alw.refused_sub'), `<table class="alwtable"><tr>${heads}<th><span class="vh">#</span></th></tr>
       ${a.senders.map(x => allowSender(x, allowWho(x), `<td class="nw" style="text-align:end"><button class="btn sm" data-allow="${esc(x.address)}">${esc(t('alw.allow'))}</button></td>`)).join('')}</table>${more}`) : '');
 }
 function wireAllow(el, a) {

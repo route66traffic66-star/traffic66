@@ -548,6 +548,17 @@ body.marked .view.on::after{
 .manual th, .manual td { border: 1px solid var(--line, rgba(127,127,127,.25)); padding: 4px 8px; text-align: start; vertical-align: top; }
 @media (max-width: 900px) { .help { grid-template-columns: 1fr; } .helptoc { position: static; max-height: none; flex-flow: row wrap; } }
 
+/* The allow-list tables stay inside their panel: a long address or note
+   wraps instead of pushing the action buttons out of sight. */
+.alwtable{table-layout:fixed}
+.alwtable td{overflow-wrap:anywhere}
+.alwent th:nth-child(1){width:21%}.alwent th:nth-child(2){width:20%}
+.alwent th:nth-child(3){width:17%}.alwent th:nth-child(4){width:9%}
+.alwent th:nth-child(5){width:11%}.alwent th:nth-child(6){width:22%}
+[data-allownote-edit]{display:flex;flex-wrap:wrap;gap:6px}
+[data-allownote-edit] input{flex:1 1 100%;min-width:0;width:100%;font:inherit;font-size:var(--fs-5);
+  padding:5px 7px;border:1px solid var(--line-2);border-radius:var(--r-s);
+  background:var(--surface);color:var(--ink)}
 /* the syslog feed, under the findings */
 .slform{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 14px;align-items:end;margin-bottom:12px}
 .slform .slchk{grid-column:1/-1}

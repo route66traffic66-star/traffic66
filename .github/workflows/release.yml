@@ -274,7 +274,7 @@ jobs:
 
   documents:
     # the README, the manuals, the changelog and the demo of that source
-    needs: [check, build, old-linux, baseline]
+    needs: [check, gate, mac-test, build, old-linux, baseline]
     environment: release
     # a job that got no runner ends as cancelled, which is neither failure()
     # nor cancelled(): without the last test the documents of a version that

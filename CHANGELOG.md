@@ -3,6 +3,10 @@
 The release notes on GitHub are taken from this file: the section whose
 heading is the version number.
 
+## 2.34.1
+
+- **Fix: an allow-list written by hand with more entries than the limit locked itself.** Changing the note of an entry already on it was refused; now only adding past the limit is. A line in `allowed.txt` too long to read still stops the start, and the error now names the line.
+
 ## 2.34.0
 
 - **New: an allow-list of the devices whose flow data is read.** Under Settings, Allowed devices, an administrator lists the addresses and networks to read; while the list is empty every sender is read. From the first entry on, a datagram from any other address is dropped on arrival and the refused senders are shown, each with a button to allow it. The list is kept in `allowed.txt` in the data directory; a file that cannot be read stops the start rather than reading everyone. Changing the list needs a person signed in, not an API token.

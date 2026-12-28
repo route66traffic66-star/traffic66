@@ -96,7 +96,7 @@ jobs:
           go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
           "$(go env GOPATH)/bin/govulncheck" ./...
       - name: Test
-        run: go test -count=1 ./... > test.log 2>&1 || { grep -E -- '--- FAIL|panic:' test.log | head -20; exit 1; }
+        run: go test -count=1 ./... > test.log 2>&1 || { grep -E -- '--- FAIL|panic:|_test\.go:' test.log | head -20; exit 1; }
 
   # macOS is tested here, not in the private repository: its minutes
   # count several times over there and are free here. A release does not
@@ -131,7 +131,7 @@ jobs:
       - name: Vet
         run: go vet ./...
       - name: Test
-        run: go test -count=1 ./... > test.log 2>&1 || { grep -E -- '--- FAIL|panic:' test.log | head -20; exit 1; }
+        run: go test -count=1 ./... > test.log 2>&1 || { grep -E -- '--- FAIL|panic:|_test\.go:' test.log | head -20; exit 1; }
 
   build:
     if: inputs.version != ''

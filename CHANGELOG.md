@@ -3,6 +3,10 @@
 The release notes on GitHub are taken from this file: the section whose
 heading is the version number.
 
+## 2.34.7
+
+- Fix: where devices in a row report the same traffic, the double counting is now recognised about a minute sooner after a start, and traffic that takes another way is counted again sooner.
+
 ## 2.34.6
 
 - Fix: strengthened the counting of sampled flow records whose rate is not declared, so an undeclared rate is not estimated from a different declaration.

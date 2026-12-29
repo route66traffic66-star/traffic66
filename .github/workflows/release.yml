@@ -39,7 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          repository: githubflyideas/traffic66-src
+          repository: route66traffic66-star/traffic66-dev
           token: ${{ secrets.SRC_TOKEN }}
           persist-credentials: false
           sparse-checkout: CHANGELOG.md
@@ -74,7 +74,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          repository: githubflyideas/traffic66-src
+          repository: route66traffic66-star/traffic66-dev
           ref: ${{ needs.check.outputs.sha }}
           token: ${{ secrets.SRC_TOKEN }}
           persist-credentials: false
@@ -116,7 +116,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          repository: githubflyideas/traffic66-src
+          repository: route66traffic66-star/traffic66-dev
           ref: ${{ needs.check.outputs.sha }}
           token: ${{ secrets.SRC_TOKEN }}
           persist-credentials: false
@@ -164,7 +164,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          repository: githubflyideas/traffic66-src
+          repository: route66traffic66-star/traffic66-dev
           ref: ${{ needs.check.outputs.sha }}
           token: ${{ secrets.SRC_TOKEN }}
           persist-credentials: false
@@ -292,7 +292,7 @@ jobs:
           path: public
       - uses: actions/checkout@v5
         with:
-          repository: githubflyideas/traffic66-src
+          repository: route66traffic66-star/traffic66-dev
           ref: ${{ needs.check.outputs.sha }}
           token: ${{ secrets.SRC_TOKEN }}
           persist-credentials: false

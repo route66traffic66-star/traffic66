@@ -2,7 +2,7 @@
 
 # traffic66 — NetFlow, sFlow ও IPFIX কালেক্টর এবং ট্রাফিক অ্যানালাইজার
 
-**▶ [লাইভ ডেমো (শুধু পড়ার জন্য, নমুনা ডেটা)](https://githubflyideas.github.io/traffic66/demo/)**
+**▶ [লাইভ ডেমো (শুধু পড়ার জন্য, নমুনা ডেটা)](https://route66traffic66-star.github.io/traffic66/demo/)**
 
 sFlow, NetFlow ও IPFIX-এর জন্য flow analytics, একটিমাত্র প্রোগ্রামে: কে
 bandwidth ব্যবহার করছে, ট্রাফিক কোথায় যাচ্ছে, আর সংখ্যাগুলো ডিভাইসের নিজের
@@ -21,7 +21,7 @@ Web UI ও terminal UI 16টি ভাষায়।
 
 ## দ্রুত শুরু
 
-1. আপনার সিস্টেমের আর্কাইভ ডাউনলোড করুন: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. আপনার সিস্টেমের আর্কাইভ ডাউনলোড করুন: [Releases](https://github.com/route66traffic66-star/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. খুলে প্রোগ্রামটি চালান:
 
 ```

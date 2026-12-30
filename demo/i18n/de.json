@@ -992,7 +992,7 @@
 "lib.failed": "Nicht ausgeführt: {e}",
 "lib.partly": "Aktualisiert, ohne: {x}",
 "lib.done": "Erledigt.",
-"phone.desk": "Diese Seite ist für den Computer. Auf dem Telefon gibt es Übersicht, TOP, Details zum Datenverkehr und Befunde.",
+"phone.desk": "Diese Seite ist für den Computer. Auf dem Telefon gibt es Übersicht, TOP, Details zum Datenverkehr, Threat Intel und Befunde.",
 "thr.trusted_sub": "Diese Adressen und Netze trifft keine Liste, etwa eigene Scanner oder DNS-Server",
 "thr.trusted_ph": "eine Adresse oder ein Netz pro Zeile",
 "thr.trusted_saved": "{n} vertrauenswürdige Einträge gespeichert.",

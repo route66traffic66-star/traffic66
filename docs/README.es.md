@@ -2,7 +2,7 @@
 
 # traffic66 — colector y analizador de tráfico NetFlow, sFlow e IPFIX
 
-**▶ [Demo en línea (solo lectura, datos de ejemplo)](https://githubflyideas.github.io/traffic66/demo/)**
+**▶ [Demo en línea (solo lectura, datos de ejemplo)](https://route66traffic66-star.github.io/traffic66/demo/)**
 
 Análisis de flujos sFlow, NetFlow e IPFIX en un solo programa: quién consume
 el ancho de banda, adónde va el tráfico y si las cifras cuadran con los
@@ -22,7 +22,7 @@ Interfaz web y de terminal en 16 idiomas.
 
 ## Inicio rápido
 
-1. Descargue el archivo para su sistema: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. Descargue el archivo para su sistema: [Releases](https://github.com/route66traffic66-star/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. Descomprímalo y ejecute el programa:
 
 ```

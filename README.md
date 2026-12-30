@@ -4,7 +4,7 @@
 
 <br>
 
-### ▶ [Live demo (read-only, sample data)](https://githubflyideas.github.io/traffic66/demo/)
+### ▶ [Live demo (read-only, sample data)](https://route66traffic66-star.github.io/traffic66/demo/)
 
 <br>
 
@@ -26,8 +26,8 @@ Just download and run
 
 ```bash
 # Linux x86_64 (also: linux-arm64 .tar.gz, windows-amd64.zip)
-wget https://github.com/githubflyideas/traffic66/releases/latest/download/traffic66-linux-amd64.tar.gz
-wget https://github.com/githubflyideas/traffic66/releases/latest/download/SHA256SUMS
+wget https://github.com/route66traffic66-star/traffic66/releases/latest/download/traffic66-linux-amd64.tar.gz
+wget https://github.com/route66traffic66-star/traffic66/releases/latest/download/SHA256SUMS
 sha256sum -c SHA256SUMS --ignore-missing
 tar -zxvf traffic66-linux-amd64.tar.gz
 cd traffic66-linux-amd64

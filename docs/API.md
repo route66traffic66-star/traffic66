@@ -49,7 +49,8 @@ the rule.
 
 Every error is one JSON shape: `{"error": "a sentence", "code": "a_code"}`,
 and some carry more fields (for example `feature`, `limit`, `kind`). For a
-request that was wrong, the sentence says what was wrong. The status says
+request that was wrong, the sentence says what was wrong, and `field` and
+`value` name a filter or a setting whose value cannot be used. The status says
 whose problem it is:
 
 | Status | Meaning | Codes (examples) |
@@ -158,7 +159,7 @@ an API token, and a `read` token may only `GET`.
 | GET | `/api/threats` | traffic with addresses on the threat lists |
 | GET | `/api/rings` | two-level split: an inner dimension and an outer one within each value |
 | GET | `/api/geolines` | traffic by country pair for the map |
-| GET | `/api/tunnels` | what travelled inside tunnels: how much, over time, the largest tunnels, inner hosts, services and conversations (licence) |
+| GET | `/api/tunnels` | what travelled inside tunnels: how much, over time, the largest tunnels, inner hosts, services and conversations; filters by exporter, encap and ip, an inner address (licence) |
 | GET | `/api/report` | a printable report of the window |
 | GET | `/api/export/rollups` | hourly interface totals as CSV (up to the summary retention) |
 | GET | `/api/ifaces` | the exporters' interfaces with their traffic |
@@ -209,10 +210,10 @@ an API token, and a `read` token may only `GET`.
 | POST | `/api/cleanup` | delete flow data older than some days, 0 for all; billing figures stay (administrator) |
 | POST | `/api/cleanup/exporter` | delete all data of one exporter (administrator) |
 | POST | `/api/cleanup/billing` | delete billing summaries and cost samples older than some days, 0 for all (administrator, signed in) |
-| GET | `/api/sandbox` | the imported capture files |
+| GET | `/api/sandbox` | the imported capture files, and the time span of one |
 | POST | `/api/sandbox/files` | import a capture file (.pcap, .pcapng) |
 | DELETE | `/api/sandbox/files` | remove an imported capture file (administrator) |
-| POST | `/api/sandbox/active` | choose the capture file the pages read with ds=sb |
+| POST | `/api/sandbox/active` | choose the capture file read with ds=sb where no file is named |
 | POST | `/api/license` | install a licence (administrator) |
 | POST | `/api/logo` | set the logo (administrator, licence): PNG, SVG, JPEG, WebP or GIF, at most 1 MB |
 | DELETE | `/api/logo` | remove the logo (administrator) |

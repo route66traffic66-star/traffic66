@@ -2,7 +2,7 @@
 
 # traffic66 — Bộ thu thập và phân tích lưu lượng NetFlow, sFlow và IPFIX
 
-**▶ [Bản demo trực tuyến (chỉ đọc, dữ liệu mẫu)](https://githubflyideas.github.io/traffic66/demo/)**
+**▶ [Bản demo trực tuyến (chỉ đọc, dữ liệu mẫu)](https://route66traffic66-star.github.io/traffic66/demo/)**
 
 Phân tích luồng sFlow, NetFlow và IPFIX trong một chương trình duy nhất: ai
 đang dùng băng thông, lưu lượng đi đâu, và số liệu có khớp với bộ đếm giao
@@ -22,7 +22,7 @@ Giao diện web và terminal bằng 16 ngôn ngữ.
 
 ## Bắt đầu nhanh
 
-1. Tải gói cho hệ điều hành của bạn: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. Tải gói cho hệ điều hành của bạn: [Releases](https://github.com/route66traffic66-star/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. Giải nén rồi chạy chương trình:
 
 ```

@@ -41,7 +41,7 @@ ntopng, ElastiFlow, pmacct와 Grafana 조합, 또는 PRTG와 SolarWinds NTA의 �
 
 ## 1. 빠른 시작
 
-1. 시스템에 맞는 압축 파일을 내려받으세요: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. 시스템에 맞는 압축 파일을 내려받으세요: [Releases](https://github.com/route66traffic66-star/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. 압축을 풀고 프로그램을 실행합니다:
 
 ```
@@ -210,7 +210,7 @@ ssh -L 8066:127.0.0.1:8066 user@192.0.2.50        # on your PC, then open http:/
 ### 서비스로 실행: Linux(systemd)
 
 ```
-sudo mkdir -p /opt/traffic66 && curl -fsSL https://github.com/githubflyideas/traffic66/releases/latest/download/traffic66-linux-amd64.tar.gz | sudo tar xz -C /opt/traffic66 --strip-components=1
+sudo mkdir -p /opt/traffic66 && curl -fsSL https://github.com/route66traffic66-star/traffic66/releases/latest/download/traffic66-linux-amd64.tar.gz | sudo tar xz -C /opt/traffic66 --strip-components=1
 sudo useradd --system --no-create-home --shell /usr/sbin/nologin traffic66
 sudo install -d -o traffic66 -g traffic66 /var/lib/traffic66
 sudo -u traffic66 /opt/traffic66/traffic66 passwd -data /var/lib/traffic66
@@ -608,7 +608,7 @@ HTTPS는 페이지에서도 켤 수 있습니다: **설정 → SSL 인증서**. 
 ```
 sha256sum -c SHA256SUMS --ignore-missing          # Linux
 shasum -a 256 -c SHA256SUMS --ignore-missing      # macOS
-gh attestation verify traffic66-linux-amd64.tar.gz -R githubflyideas/traffic66
+gh attestation verify traffic66-linux-amd64.tar.gz -R route66traffic66-star/traffic66
 ```
 
 Windows(PowerShell): `Get-FileHash traffic66-windows-amd64.zip`가 해시를 출력합니다. `SHA256SUMS`에 있는 그 파일의 줄과 같아야 합니다. `gh attestation verify`는 GitHub CLI가 필요하며 선택 사항입니다.

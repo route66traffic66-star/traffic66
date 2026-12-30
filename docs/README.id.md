@@ -2,7 +2,7 @@
 
 # traffic66 — kolektor dan penganalisis trafik NetFlow, sFlow, dan IPFIX
 
-**▶ [Demo langsung (hanya baca, data contoh)](https://githubflyideas.github.io/traffic66/demo/)**
+**▶ [Demo langsung (hanya baca, data contoh)](https://route66traffic66-star.github.io/traffic66/demo/)**
 
 Analitik flow untuk sFlow, NetFlow, dan IPFIX dalam satu program: siapa yang
 memakai bandwidth, ke mana trafik mengalir, dan apakah angkanya cocok dengan
@@ -22,7 +22,7 @@ Antarmuka web dan terminal dalam 16 bahasa.
 
 ## Mulai cepat
 
-1. Unduh arsip untuk sistem Anda: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. Unduh arsip untuk sistem Anda: [Releases](https://github.com/route66traffic66-star/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. Ekstrak lalu jalankan programnya:
 
 ```

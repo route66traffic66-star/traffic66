@@ -1,4 +1,4 @@
-Required Notice: Copyright 2026 flyideas (https://github.com/githubflyideas/traffic66)
+Required Notice: Copyright 2026 flyideas (https://github.com/route66traffic66-star/traffic66)
 
 # PolyForm Noncommercial License 1.0.0
 

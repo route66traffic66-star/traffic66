@@ -992,7 +992,7 @@
 "lib.failed": "No se ha completado: {e}",
 "lib.partly": "Actualizada, sin: {x}",
 "lib.done": "Hecho.",
-"phone.desk": "Esta página es para el ordenador. En el teléfono están el resumen, TOP, los detalles del tráfico y los hallazgos.",
+"phone.desk": "Esta página es para el ordenador. En el teléfono están el resumen, TOP, los detalles del tráfico, la inteligencia de amenazas y los hallazgos.",
 "thr.trusted_sub": "Ninguna lista coincide con estas direcciones y redes, como sus propios escáneres o servidores DNS",
 "thr.trusted_ph": "una dirección o red por línea",
 "thr.trusted_saved": "Se guardaron {n} entradas de confianza.",

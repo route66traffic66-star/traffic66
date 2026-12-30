@@ -49,7 +49,7 @@ Kafka أو قاعدة بيانات منفصلة.
 
 ## 1. بدء سريع
 
-1. نزّل أرشيف نظامك من: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. نزّل أرشيف نظامك من: [Releases](https://github.com/route66traffic66-star/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. فك الضغط وشغّل البرنامج:
 
 ```
@@ -218,7 +218,7 @@ ssh -L 8066:127.0.0.1:8066 user@192.0.2.50        # on your PC, then open http:/
 ### كخدمة: لينكس (systemd)
 
 ```
-sudo mkdir -p /opt/traffic66 && curl -fsSL https://github.com/githubflyideas/traffic66/releases/latest/download/traffic66-linux-amd64.tar.gz | sudo tar xz -C /opt/traffic66 --strip-components=1
+sudo mkdir -p /opt/traffic66 && curl -fsSL https://github.com/route66traffic66-star/traffic66/releases/latest/download/traffic66-linux-amd64.tar.gz | sudo tar xz -C /opt/traffic66 --strip-components=1
 sudo useradd --system --no-create-home --shell /usr/sbin/nologin traffic66
 sudo install -d -o traffic66 -g traffic66 /var/lib/traffic66
 sudo -u traffic66 /opt/traffic66/traffic66 passwd -data /var/lib/traffic66
@@ -685,7 +685,7 @@ traffic66 serve -tls-cert fullchain.pem -tls-key key.pem   # your own
 ```
 sha256sum -c SHA256SUMS --ignore-missing          # Linux
 shasum -a 256 -c SHA256SUMS --ignore-missing      # macOS
-gh attestation verify traffic66-linux-amd64.tar.gz -R githubflyideas/traffic66
+gh attestation verify traffic66-linux-amd64.tar.gz -R route66traffic66-star/traffic66
 ```
 
 Windows (PowerShell): يطبع `Get-FileHash traffic66-windows-amd64.zip` قيمة التجزئة، ويجب أن تساوي سطر ذلك الملف في `SHA256SUMS`. يحتاج `gh attestation verify` إلى GitHub CLI وهو اختياري.

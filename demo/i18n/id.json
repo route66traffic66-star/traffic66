@@ -992,7 +992,7 @@
 "lib.failed": "Tidak selesai: {e}",
 "lib.partly": "Diperbarui, tanpa: {x}",
 "lib.done": "Selesai.",
-"phone.desk": "Halaman ini untuk komputer. Di ponsel tersedia ringkasan, TOP, detail trafik, dan temuan.",
+"phone.desk": "Halaman ini untuk komputer. Di ponsel tersedia ringkasan, TOP, detail trafik, intel ancaman, dan temuan.",
 "thr.trusted_sub": "Tidak ada daftar yang cocok dengan alamat dan jaringan ini, seperti pemindai atau server DNS milik Anda",
 "thr.trusted_ph": "satu alamat atau jaringan per baris",
 "thr.trusted_saved": "{n} entri tepercaya disimpan.",

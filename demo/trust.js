@@ -26,20 +26,22 @@ async function form(ips) {
       ${own.length ? `<div class="verdict warn" style="margin:0 0 12px">${esc(t('tr.own', {x: own.join(', ')}))}</div>` : ''}
       <p class="muted" style="margin:0 0 12px">${esc(t('tr.sub', {x: t('nav.geodb')}))}</p>
       <div class="aform"><div class="afield afwide"><label for="trWhy">${esc(t('tr.why'))}</label><input id="trWhy" maxlength="200" required autocomplete="off" placeholder="${esc(t('tr.why_ph'))}"></div></div>
-      <div class="afbtns"><span class="slmsg bad" role="alert"></span><button class="btn" value="cancel" formnovalidate>${esc(t('rk.cancel'))}</button><button class="btn primary" value="ok">${esc(t('tr.go'))}</button></div></form>`;
+      <div class="afbtns"><span class="slmsg bad" role="alert"></span><button type="button" class="btn" data-cancel>${esc(t('rk.cancel'))}</button><button type="submit" class="btn primary" value="ok">${esc(t('tr.go'))}</button></div></form>`;
   document.body.appendChild(dlg);
   dlg.addEventListener('close', () => dlg.remove());
+  dlg.querySelector('[data-cancel]').onclick = () => dlg.close('cancel');
   dlg.querySelector('form').addEventListener('submit', async e => {
-    if (!e.submitter || e.submitter.value !== 'ok') return;
+    if (e.submitter && e.submitter.value !== 'ok') return;
     e.preventDefault();
-    e.submitter.disabled = true;
+    const btn = e.submitter || dlg.querySelector('button[type=submit]');
+    if (btn) btn.disabled = true;
     try {
       const j = await post({ips, note: dlg.querySelector('#trWhy').value});
       dlg.close();
       toast(j.closed ? t('tr.done_n', {n: nf(j.closed)}) : t('tr.done'));
       statusChanged(); render();
     } catch (err) {
-      e.submitter.disabled = false;
+      if (btn) btn.disabled = false;
       dlg.querySelector('.slmsg').textContent = err.message;
     }
   });

@@ -31,7 +31,7 @@
     const want = (qs.get('lang') || '').toLowerCase();
     if (LANGS.includes(want)) return want;
     for (const l of navigator.languages || [navigator.language || 'en']) {
-      const c = l.toLowerCase().split('-')[0];
+      const c = /^zh-(tw|hk|mo|hant)/i.test(l) ? 'zh-tw' : l.toLowerCase().split('-')[0];
       if (LANGS.includes(c)) return c;
     }
     return 'en';

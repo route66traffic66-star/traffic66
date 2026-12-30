@@ -2,7 +2,7 @@
 
 # traffic66 — NetFlow・sFlow・IPFIX コレクター兼トラフィックアナライザー
 
-**▶ [オンラインデモ（読み取り専用、サンプルデータ）](https://githubflyideas.github.io/traffic66/demo/)**
+**▶ [オンラインデモ（読み取り専用、サンプルデータ）](https://route66traffic66-star.github.io/traffic66/demo/)**
 
 sFlow・NetFlow・IPFIX のフロー分析を 1 つのプログラムで行います。誰が帯域を使っているか、トラフィックがどこへ流れているか、その数値が機器自身のインターフェースカウンターと一致しているかを、Web UI とターミナル UI で表示します。
 
@@ -19,7 +19,7 @@ Web UI とターミナル UI は16言語。
 
 ## クイックスタート
 
-1. お使いのシステム用のアーカイブをダウンロード： [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. お使いのシステム用のアーカイブをダウンロード： [Releases](https://github.com/route66traffic66-star/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. 展開してプログラムを実行：
 
 ```

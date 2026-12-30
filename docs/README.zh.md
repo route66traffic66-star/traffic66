@@ -2,7 +2,7 @@
 
 # traffic66 — NetFlow、sFlow 和 IPFIX 采集器与流量分析器
 
-**▶ [在线演示（只读，示例数据）](https://githubflyideas.github.io/traffic66/demo/)**
+**▶ [在线演示（只读，示例数据）](https://route66traffic66-star.github.io/traffic66/demo/)**
 
 一个程序搞定 sFlow、NetFlow 和 IPFIX 流量分析（IPv4 与 IPv6）：谁在占用带宽、流量去了哪里、统计结果与设备自身的接口计数器是否对得上，在 Web 界面和终端界面中展示。
 
@@ -20,7 +20,7 @@ Web 界面和终端界面支持 16 种语言。
 
 ## 快速开始
 
-1. 从这里下载对应系统的压缩包： [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. 从这里下载对应系统的压缩包： [Releases](https://github.com/route66traffic66-star/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. 解压后运行程序：
 
 ```

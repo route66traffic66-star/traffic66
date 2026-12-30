@@ -4,7 +4,7 @@
 
 # traffic66 — مُجمِّع ومحلّل حركة NetFlow وsFlow وIPFIX
 
-**▶ [عرض حي (للقراءة فقط، بيانات نموذجية)](https://githubflyideas.github.io/traffic66/demo/)**
+**▶ [عرض حي (للقراءة فقط، بيانات نموذجية)](https://route66traffic66-star.github.io/traffic66/demo/)**
 
 تحليل تدفقات sFlow وNetFlow وIPFIX في برنامج واحد: من يستهلك عرض النطاق،
 وإلى أين تذهب الحركة، وهل تتطابق الأرقام مع عدّادات الواجهات في الأجهزة
@@ -23,7 +23,7 @@
 
 ## بدء سريع
 
-1. نزّل أرشيف نظامك من: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. نزّل أرشيف نظامك من: [Releases](https://github.com/route66traffic66-star/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. فك الضغط وشغّل البرنامج:
 
 ```

@@ -2,7 +2,7 @@
 
 # traffic66 — NetFlow, sFlow, IPFIX 수집기 및 트래픽 분석기
 
-**▶ [온라인 데모 (읽기 전용, 예시 데이터)](https://githubflyideas.github.io/traffic66/demo/)**
+**▶ [온라인 데모 (읽기 전용, 예시 데이터)](https://route66traffic66-star.github.io/traffic66/demo/)**
 
 sFlow, NetFlow, IPFIX 플로 분석을 하나의 프로그램으로 처리합니다. 누가 대역폭을 쓰는지, 트래픽이 어디로 가는지, 그 수치가 장비 자체의 인터페이스 카운터와 맞는지를 웹 UI와 터미널 UI로 보여 줍니다.
 
@@ -19,7 +19,7 @@ sFlow, NetFlow, IPFIX 플로 분석을 하나의 프로그램으로 처리합니
 
 ## 빠른 시작
 
-1. 시스템에 맞는 압축 파일을 내려받으세요: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. 시스템에 맞는 압축 파일을 내려받으세요: [Releases](https://github.com/route66traffic66-star/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. 압축을 풀고 프로그램을 실행합니다:
 
 ```

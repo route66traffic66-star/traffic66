@@ -992,7 +992,7 @@
 "lib.failed": "Chưa hoàn tất: {e}",
 "lib.partly": "Đã cập nhật, thiếu: {x}",
 "lib.done": "Đã xong.",
-"phone.desk": "Trang này dành cho máy tính. Trên điện thoại có tổng quan, TOP, chi tiết lưu lượng và phát hiện.",
+"phone.desk": "Trang này dành cho máy tính. Trên điện thoại có tổng quan, TOP, chi tiết lưu lượng, tình báo mối đe dọa và phát hiện.",
 "thr.trusted_sub": "Không danh sách nào khớp với các địa chỉ và mạng này, chẳng hạn máy quét hoặc máy chủ DNS của bạn",
 "thr.trusted_ph": "mỗi dòng một địa chỉ hoặc mạng",
 "thr.trusted_saved": "Đã lưu {n} mục tin cậy.",

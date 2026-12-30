@@ -23,5 +23,5 @@ problem.
 
 Every release carries build-provenance attestations. Check a download
 with `sha256sum -c SHA256SUMS --ignore-missing`, or verify the
-attestation itself with `gh attestation verify <file> -R githubflyideas/traffic66`
+attestation itself with `gh attestation verify <file> -R route66traffic66-star/traffic66`
 (SHA256SUMS and the SBOM are attested too).

@@ -992,7 +992,7 @@
 "lib.failed": "Échec : {e}",
 "lib.partly": "Mise à jour, sans : {x}",
 "lib.done": "Terminé.",
-"phone.desk": "Cette page est faite pour l'ordinateur. Sur un téléphone, vous avez la vue d'ensemble, TOP, les détails du trafic et les détections.",
+"phone.desk": "Cette page est faite pour l'ordinateur. Sur un téléphone, vous avez la vue d'ensemble, TOP, les détails du trafic, les menaces et les détections.",
 "thr.trusted_sub": "Aucune liste ne correspond à ces adresses et réseaux, comme vos propres scanners ou serveurs DNS",
 "thr.trusted_ph": "une adresse ou un réseau par ligne",
 "thr.trusted_saved": "{n} entrées de confiance enregistrées.",

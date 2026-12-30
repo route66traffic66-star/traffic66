@@ -213,7 +213,9 @@ async function notifyPanel(box) {
   // what is tried
   g('#ntTest').onclick = async () => {
     msg(true, '…');
-    const err = await save() || await post('/test');
+    let err = await save();
+    if (err) { msg(false, err); return; }  // not saved: what was typed stays
+    err = await post('/test');
     await notifyPanel(box);
     if (box.querySelector('#ntMsg')) msg(!err, err || t('sl.test_ok'));
   };
@@ -260,7 +262,8 @@ async function reportMailPanel(box) {
   g('#rpNow').onclick = async () => {
     msg(true, '…');
     let err = await save(), j = {};
-    if (!err) [err, j] = await post('/send');
+    if (err) { msg(false, err); return; }  // not saved: what was typed stays
+    [err, j] = await post('/send');
     await reportMailPanel(box);
     if (box.querySelector('#rpMsg')) msg(!err, err || t('rp.sent', {p: j.period || ''}));
   };

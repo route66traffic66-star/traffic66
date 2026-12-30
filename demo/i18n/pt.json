@@ -992,7 +992,7 @@
 "lib.failed": "Não concluído: {e}",
 "lib.partly": "Atualizada, sem: {x}",
 "lib.done": "Concluído.",
-"phone.desk": "Esta página é para o computador. No telefone há a visão geral, TOP, os detalhes do tráfego e as detecções.",
+"phone.desk": "Esta página é para o computador. No telefone há a visão geral, TOP, os detalhes do tráfego, as ameaças e as detecções.",
 "thr.trusted_sub": "Nenhuma lista corresponde a estes endereços e redes, como os seus próprios scanners ou servidores DNS",
 "thr.trusted_ph": "um endereço ou rede por linha",
 "thr.trusted_saved": "{n} entradas confiáveis guardadas.",

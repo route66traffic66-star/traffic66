@@ -992,7 +992,7 @@
 "lib.failed": "Not done: {e}",
 "lib.partly": "Updated, without: {x}",
 "lib.done": "Done.",
-"phone.desk": "This page is for a computer. On a phone there are Overview, TOP, Traffic details and Findings.",
+"phone.desk": "This page is for a computer. On a phone there are Overview, TOP, Traffic details, Threat intel and Findings.",
 "thr.trusted_sub": "No list matches these addresses and networks, such as your own scanners or DNS servers",
 "thr.trusted_ph": "one address or network per line",
 "thr.trusted_saved": "Saved {n} trusted entries.",

@@ -16,7 +16,7 @@
     }
   });
   // the fields that hold a time in milliseconds; other large numbers are byte counts
-  const MS = new Set(['now', 'from', 'to', 'oldest', 'settled_to', 'rolled_from', 'rolled_to', 'data_from', 'peak_at', 'ts', 'times', 'partial_from', 't']);
+  const MS = new Set(['now', 'from', 'to', 'oldest', 'settled_to', 'rolled_from', 'rolled_to', 'data_from', 'peak_at', 'ts', 'times', 'partial_from', 't', 'last', 'detail_from', 'prev_from', 'prev_to', 'settled', 'dropped']);
   const iso = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$/;
   const moved = (v, k) => {
     if (typeof v === 'string' && iso.test(v) && !v.startsWith('0001')) return new Date(Date.parse(v) + shift).toISOString();
@@ -25,7 +25,7 @@
     if (v && typeof v === 'object') { const o = {}; for (const x in v) o[x] = moved(v[x], x); return o; }
     return v;
   };
-  const params = (u) => [...u.searchParams].filter(([k]) => !['tz', 'from', 'to', '_'].includes(k));
+  const params = (u) => [...u.searchParams].filter(([k]) => !['tz', 'zone', 'from', 'to', '_'].includes(k));
   const keyOf = (u, ps) => u.pathname.slice(u.pathname.indexOf('/api/')) + (ps.length ? '?' + ps.sort().map(([k, v]) => k + '=' + v).join('&') : '');
   // the recorded answer for a request: the same one, else the same at 24 hours, else any for that path
   const lookup = (u) => {

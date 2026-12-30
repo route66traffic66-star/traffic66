@@ -3,6 +3,17 @@
 The release notes on GitHub are taken from this file: the section whose
 heading is the version number.
 
+## 2.34.10
+
+- macOS is no longer supported: releases now ship Linux (amd64, arm64) and Windows (amd64) only, and the macOS test run is gone.
+
+- Fix: copy buttons work when the page is opened over plain HTTP, dialog Cancel no longer acts as submit, and the sign-in box keeps focus.
+- Fix: billing amounts typed with a thousands separator are read as written.
+- Fix: blocking a device on the devices page now stops its traffic, the services ring counts traffic without ports, and the tunnels page honours its filters.
+- Fix: a password of blanks only is refused, long capture file names stay usable, each reader keeps their own capture file, and a refused value is named instead of asking for a reload.
+- Fix: a late answer no longer overwrites a newer page, forms keep what was typed when they are refused, and search boxes take Chinese and Japanese input.
+- Fix: the password no longer stays in the sign-in form after signing out, contract amounts show the figure that will be saved, and the online demo pages work again.
+
 ## 2.34.9
 
 - Security: strengthened session and credential handling, so signing out takes effect at once and long-lived link keys are managed only from a signed-in page.

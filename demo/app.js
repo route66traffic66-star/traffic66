@@ -200,7 +200,7 @@ function pickLang() {
   try { saved = localStorage.getItem('t66.lang'); } catch (e) {}
   if (saved && LANGS.some(l => l[0] === saved)) return saved;
   for (const l of navigator.languages || [navigator.language || 'en']) {
-    const c = l.toLowerCase().split('-')[0];
+    const c = /^zh-(tw|hk|mo|hant)/i.test(l) ? 'zh-tw' : l.toLowerCase().split('-')[0];
     if (LANGS.some(x => x[0] === c)) return c;
   }
   return 'en';
@@ -259,6 +259,11 @@ function fmtTime(ms, span) {
   if (span > 36 * 3600e3) return new Intl.DateTimeFormat(LANG, {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}).format(d);
   return new Intl.DateTimeFormat(LANG, {hour: '2-digit', minute: '2-digit'}).format(d);
 }
+// a flow record's time, with the day unless it is today
+function fmtRecTime(ms) {
+  const d = new Date(ms), day = d.toDateString() === new Date().toDateString() ? {} : {month: 'numeric', day: 'numeric'};
+  return new Intl.DateTimeFormat(LANG, {...day, hour: '2-digit', minute: '2-digit', second: '2-digit'}).format(d);
+}
 function fmtAxisTime(ms, span) {
   const d = new Date(ms);
   if (span > 36 * 3600e3) return new Intl.DateTimeFormat(LANG, {month: 'numeric', day: 'numeric'}).format(d);
@@ -313,6 +318,9 @@ window.fetch = async (...a) => {
   if (res.status === 403 && !$('#app').hidden) res.clone().json().then(j => { if (j && j.code === 'cross_origin') toast(t('err.cross_origin'), 12000); }).catch(() => {});
   return res;
 };
+// the labels of the fields a refused value can be in, besides the filters
+const BOX = {ranges: 'emb.f_ranges', origins: 'emb.f_origins', clients: 'emb.f_clients', to: 'nt.to', from: 'nt.from',
+  src: 'field.ip', dst: 'field.ip', bytes: 'field.dir', iface_in: 'field.iface', iface_out: 'field.iface', ifscope: 'field.iface'};
 // failText says why a request failed: in words for the reasons the server
 // names with a code, and the server's short sentence (the "error" half of
 // the shape) for the rest.
@@ -320,7 +328,10 @@ function failText(res, j = {}) {
   const c = typeof j.code === 'string' ? j.code : '';
   if (c === 'cross_origin') return t('err.cross_origin');
   if (c === 'not_admin') return t('err.not_admin');
-  if (c === 'bad_request') return t('err.bad_request') + (j.error && j.error !== 'bad request' ? ' (' + j.error + ')' : '');
+  // a value typed wrongly is not mended by loading the page again: say which
+  // box and what is in it, or at least the reason
+  if (c === 'bad_request' && j.field) return t('lg.bad_field', {f: t(BOX[j.field] || 'field.' + j.field).replace(/\s*[(（].*$/, ''), v: j.value ?? ''});
+  if (c === 'bad_request') return j.error && j.error !== 'bad request' ? t('sh.err_bad_request') + ' (' + j.error + ')' : t('err.bad_request');
   if (c === 'file_error') return t('acct.err_file_error');
   if (c === 'invoice_pending') return t('err.invoice_pending');
   if (c === 'overloaded') return t('err.overloaded');
@@ -450,23 +461,28 @@ function readHash() {
   state.sk = ['segment', 'conv'].includes(p.get('by')) ? p.get('by') : 'host';
   state.ra = p.get('ra') === 'client' ? 'client' : 'server';
   state.ds = p.get('ds') === 'sb' ? 'sb' : '';
+  if (p.get('sf')) state.sf = p.get('sf');
   state.rl = p.get('live') === '1';
   if (p.get('if')) state.ifv = p.get('if');
+  else if (IFV_VIEWS.has(state.v)) state.ifv = undefined;  // the default one, see renderIfsel
   const dd = p.get('d'); if (dd && dd.includes(':')) state.det = {f: dd.slice(0, dd.indexOf(':')), v: dd.slice(dd.indexOf(':') + 1)};
+  // a link cut short in a chat or a mail can end inside a %-code
+  const dec = s => { try { return decodeURIComponent(s); } catch (e) { return s; } };
   state.f = (p.get('f') || '').split(',').filter(Boolean).map(s => {
     const neg = s[0] === '!'; if (neg) s = s.slice(1);
     const i = s.indexOf(':');
-    return {f: decodeURIComponent(s.slice(0, i)), v: decodeURIComponent(s.slice(i + 1)), neg};
+    return {f: dec(s.slice(0, i)), v: dec(s.slice(i + 1)), neg};
   }).filter(x => x.f && x.v);
 }
 function writeHash(push) {
   const p = new URLSearchParams({v: state.v, r: state.r});
   if (state.r === 'custom') { p.set('from', state.cf); p.set('to', state.ct); }
-  if (state.ds) p.set('ds', state.ds);
+  if (state.ds) { p.set('ds', state.ds); if (sbInfo.active) p.set('sf', sbInfo.active); }
   if (state.v === 'topn') { if (state.tm === 'table') { p.set('tm', 'table'); p.set('dim', state.dim); } }
   if (state.v === 'sankey' && state.sk !== 'host') p.set('by', state.sk);
   if (state.v === 'records' && state.rl) p.set('live', '1');
-  if (state.ifv && state.ifv !== 'all' && IFV_VIEWS.has(state.v)) p.set('if', state.ifv);
+  // all interfaces is said too where another one is the default
+  if (state.ifv && (state.ifv !== 'all' || ifList?.default) && IFV_VIEWS.has(state.v)) p.set('if', state.ifv);
   if (state.v === 'traffic') { if (state.ra === 'client') p.set('ra', 'client'); }
   if (state.v === 'billing' && state.bt && state.bt !== 'desk') p.set('bt', state.bt);
   if (state.v === 'integrations' && state.it && state.it !== 'syslog') p.set('it', state.it);
@@ -590,9 +606,15 @@ function shiftText(ns) {
 // the zone bills are cut in: by name, and as the offset for a browser
 // that does not tell the name
 const billZone = (d = new Date()) => ({tz: String(-d.getTimezoneOffset()), zone: Intl.DateTimeFormat().resolvedOptions().timeZone || ''});
-async function api(path, extra = {}, filters = state.f) {
+// An answer that comes after the page was drawn anew (another range, filter
+// or page) is dropped: written over the newer one it would show the figures
+// of seven days under "1 hour". The drawing that asked for it just ends
+// there. keep: the answer is not part of a drawing.
+const dropped = () => new Promise(() => {});
+async function api(path, extra = {}, filters = state.f, keep = false) {
+  const seq = loadSeq, late = () => !keep && seq !== loadSeq;
   if (inSB() && (path === 'ifaces' || path === 'recon')) return {ifaces: []};
-  const p = new URLSearchParams(inSB() && SB_DATA.has(path) ? {ds: 'sb', ...sbRange(), ...extra} : extra.range ? extra : state.r === 'custom' ? {from: state.cf, to: state.ct, ...extra} : {range: state.r, ...extra});
+  const p = new URLSearchParams(inSB() && SB_DATA.has(path) ? {ds: 'sb', file: sbInfo.active, ...sbRange(), ...extra} : extra.range ? extra : state.r === 'custom' ? {from: state.cf, to: state.ct, ...extra} : {range: state.r, ...extra});
   // Which clock the day and six-hour columns are cut on. Without it they
   // were cut on UTC, so a day in Tokyo arrived split across two of them
   // and neither column was a day's traffic. getTimezoneOffset counts
@@ -600,10 +622,15 @@ async function api(path, extra = {}, filters = state.f) {
   p.set('tz', String(-new Date().getTimezoneOffset()));
   if (ifScoped(path) && !filters.some(x => x.f === 'iface')) filters = [...filters, {f: 'iface', v: state.ifv, neg: false}];
   if (filters.length) p.set('f', JSON.stringify(filters.map(x => ({f: x.f, v: x.v, neg: x.neg}))));
-  const res = await fetch('/api/' + path + '?' + p).catch(() => { const e = new Error(t('err.network')); e.kind = 'network'; throw e; });
+  const res = await fetch('/api/' + path + '?' + p).catch(() => null);
+  if (late()) return dropped();
+  if (!res) { const e = new Error(t('err.network')); e.kind = 'network'; throw e; }
   if (res.status === 401) { showLogin(); throw new Error('login'); }
   if (res.status === 403 && me) { const j = await res.clone().json().catch(() => ({})); if (j.code === 'change_password') { me.must_change = true; go('account'); throw new Error('login'); } }
+  // somebody deleted the capture file: the list shows what is left
+  if (res.status === 409 && p.get('ds') === 'sb') { go('sandbox'); throw new Error('login'); }
   const j = await res.json().catch(() => ({}));
+  if (late()) return dropped();
   if (!res.ok) { const e = new Error(failText(res, j)); e.kind = j.kind; throw e; }
   // an answer read from flow records that do not reach back to the start of the range
   if (j.partial_from) partialFrom = Math.max(partialFrom, j.partial_from);
@@ -655,6 +682,9 @@ function openRangePop(btn) {
   $('#rpApply').onclick = () => {
     const f = new Date($('#rangeFrom').value).getTime(), tt = new Date($('#rangeTo').value).getTime();
     if (!(f > 0) || !(tt > f)) { $('#rangeMsg').textContent = t('range.bad'); return; }
+    // nothing is recorded yet of a time to come: the browser says so
+    $('#rangeFrom').max = localInput(Date.now());
+    if (!$('#rangeFrom').reportValidity()) return;
     if (tt - f > 30 * 864e5) { $('#rangeMsg').textContent = t('range.too_long'); return; }
     state.r = 'custom'; state.cf = f; state.ct = Math.min(tt, Date.now() + 6e4);
     pop.hidden = true; render(true);
@@ -919,17 +949,17 @@ function act(a) {
 }
 pop.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('button[data-a]'); if (b) act(b.dataset.a); });
 document.addEventListener('keydown', e => {
-  if (pop.style.display !== 'block' || e.target.closest?.('#pop form')) return;
+  if (pop.style.display !== 'block' || e.target.closest?.('#pop form') || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === 'escape') pop.style.display = 'none';
   else if (k === 'f') act('only');
   else if (k === 'x') act('not');
   else if (k === 'd' && DETAIL.has(ctx?.k)) act('detail');
-  else if (k === 'n' && NAMEABLE.has(ctx?.k)) { e.preventDefault(); act('name'); }
+  else if (k === 'n' && NAMEABLE.has(ctx?.k) && paid()) { e.preventDefault(); act('name'); }
   else if (k === 'enter' && !document.activeElement?.dataset?.a) { e.preventDefault(); act('records'); }
 });
 document.addEventListener('click', e => {
-  const rm = e.target.closest('[data-rm]');
+  const rm = e.target.closest('#filters [data-rm]');  // the contract form has its own
   if (rm) { state.f.splice(+rm.dataset.rm, 1); render(); return; }
   if (e.target.closest('[data-clear]')) { state.f = []; render(); return; }
   const v = e.target.closest('.v');
@@ -945,11 +975,16 @@ function filterLabel(x) {
   if (x.f === 'segment' || x.f === 'app') return appLabel(x.v);
   return x.v;
 }
+// the filters the page goes by, which are the ones it shows. The tunnels are
+// about what is inside them, and of that a device, a kind of tunnel and an
+// address are known; the others stay for the other pages.
+const TUN_FILTERS = new Set(['exporter', 'encap', 'ip']);
+const pageFilters = () => state.v === 'tunnels' ? state.f.filter(x => TUN_FILTERS.has(x.f)) : state.f;
 function renderFilters() {
-  const fb = $('#filters');
-  fb.innerHTML = state.f.length
-    ? state.f.map((x, i) => `<span class="chip ${x.neg ? 'neg' : ''}">${esc(x.neg ? t('filters.not') : t('filters.only'))} ${esc(t('field.' + x.f))}: ${esc(filterLabel(x))}<button data-rm="${i}" aria-label="${esc(t('filters.remove'))}">✕</button></span>`).join('')
-      + (state.f.length > 1 ? `<button class="btn" data-clear style="padding:2px 10px">${t('filters.clear')}</button>` : '')
+  const fb = $('#filters'), shown = pageFilters();
+  fb.innerHTML = shown.length
+    ? state.f.map((x, i) => !shown.includes(x) ? '' : `<span class="chip ${x.neg ? 'neg' : ''}">${esc(x.neg ? t('filters.not') : t('filters.only'))} ${esc(t('field.' + x.f))}: ${esc(filterLabel(x))}<button data-rm="${i}" aria-label="${esc(t('filters.remove'))}">✕</button></span>`).join('')
+      + (shown.length > 1 ? `<button class="btn" data-clear style="padding:2px 10px">${t('filters.clear')}</button>` : '')
     : `<span class="hint">${t('filters.hint')}</span>`;
 }
 // Filter dropdowns: device, client, server, service. Each offers the busiest
@@ -966,7 +1001,7 @@ function renderFbar() {
   bar.hidden = !on;
   // the pages that are not about the traffic (settings, the inventory,
   // rooms and racks, cleanup...) are not filtered, so they show no chips
-  $('#filters').hidden = NOBAR_VIEWS.has(state.v) || (!on && !state.f.length);
+  $('#filters').hidden = NOBAR_VIEWS.has(state.v) || (!on && !pageFilters().length);
   if (bar.hidden) return;
   bar.innerHTML = FBAR.map(([f, lab]) => {
     const cur = state.f.find(x => x.f === f && !x.neg);
@@ -1050,9 +1085,27 @@ function onboardGuide(tot) {
       <li>${esc(t('ob.step2'))} <a class="lnk" href="#v=sources" data-obgo="sources">${esc(t('nav.sources'))}</a></li>
     </ol></div>`;
 }
+async function copyText(text, okMsg = t('top.copied'), fallback = text) {
+  try {
+    if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); toast(okMsg); return; }
+  } catch (e) {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
+    ta.remove();
+    if (ok) { toast(okMsg); return; }
+  } catch (e) {}
+  toast(fallback);
+}
 document.addEventListener('click', e => {
   const b = e.target.closest('.ob-copy');
-  if (b) navigator.clipboard?.writeText(b.dataset.copy).then(() => toast(t('top.copied')), () => toast(b.dataset.copy));
+  if (b) copyText(b.dataset.copy);
   const g = e.target.closest('[data-obgo]');
   if (g) { e.preventDefault(); go(g.dataset.obgo); }
 });
@@ -1072,7 +1125,7 @@ const mdSlug = (s, seen) => {
 function mdHref(u) {
   let m;
   if (u.startsWith('#')) return {href: u, cls: 'mdin'};
-  if ((m = /^MANUAL(?:\.([a-z]{2}))?\.md(#.*)?$/.exec(u))) return {href: '#v=help', lang: m[1] || 'en'};
+  if ((m = /^MANUAL(?:\.([a-z]{2}(?:-[a-z]{2})?))?\.md(#.*)?$/.exec(u))) return {href: '#v=help', lang: m[1] || 'en'};
   if (/^https?:\/\//.test(u)) return {href: u, ext: true};
   if ((m = /^\.\.\/([\w.-]+\.md)$/.exec(u))) return {href: GH + m[1], ext: true};
   return null;
@@ -1154,7 +1207,7 @@ views.help = async (el) => {
     <article class="manual panel"${rtl ? ' dir="rtl"' : ''}>${html}</article></div>`;
   el.querySelectorAll('.mdcopy').forEach(b => b.onclick = () => {
     const txt = b.nextElementSibling.textContent;
-    navigator.clipboard?.writeText(txt).then(() => toast(t('top.copied')), () => toast(txt.slice(0, 80)));
+    copyText(txt, t('top.copied'), txt.slice(0, 80));
   });
   el.querySelectorAll('a.mdin').forEach(a => a.onclick = e => {
     e.preventDefault();
@@ -1260,9 +1313,9 @@ function tHtml(k, p) {
 }
 function fmtSpan(f) {
   const a = Date.parse(f.first), b = Date.parse(f.last), min = Math.max(1, Math.round((b - a) / 60000));
-  const day = new Date(a).toDateString() !== new Date().toDateString();
-  const tf = new Intl.DateTimeFormat(LANG, day ? {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'} : {hour: '2-digit', minute: '2-digit'});
-  const tt = new Intl.DateTimeFormat(LANG, {hour: '2-digit', minute: '2-digit'});
+  const on = v => new Date(v).toDateString(), clock = {hour: '2-digit', minute: '2-digit'}, date = {month: 'numeric', day: 'numeric'};
+  const tf = new Intl.DateTimeFormat(LANG, on(a) !== on(Date.now()) ? {...date, ...clock} : clock);
+  const tt = new Intl.DateTimeFormat(LANG, on(b) !== on(a) ? {...date, ...clock} : clock);  // the end's day when it is another
   const dur = min < 60 ? t('fd.min', {n: nf(min)}) : t('fd.hm', {h: nf(Math.floor(min / 60)), m: nf(min % 60)});
   return `${tf.format(new Date(a))}–${tt.format(new Date(b))} · ${dur}`;
 }
@@ -1424,7 +1477,7 @@ function bindFindings(el) {
   el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
   el.querySelectorAll('[data-fd-view]').forEach(b => b.onclick = () => showDetail('ip', b.dataset.fdView));
   el.querySelectorAll('[data-fd-set]').forEach(b => b.onclick = async () => {
-    const res = await fetch('/api/findings' + (inSB() ? '?ds=sb' : ''), {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ids: [+b.dataset.id], status: b.dataset.fdSet})});
+    const res = await fetch('/api/findings' + (inSB() ? '?ds=sb&file=' + encodeURIComponent(sbInfo.active) : ''), {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ids: [+b.dataset.id], status: b.dataset.fdSet})});
     if (!res.ok) { const j = await res.json().catch(() => ({})); toast(failText(res, j)); return; }
     loadStatus(); render();
   });
@@ -1865,10 +1918,14 @@ async function lookupNames(ips) {
   const ask = ips.filter(ip => ip && !names.has(ip) && !asked.has(ip));
   if (!ask.length) return;
   ask.forEach(ip => asked.add(ip));
+  const seq = loadSeq;
   try {
     const res = await fetch('/api/resolve', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ips: ask})});
     if (res.ok) for (const [ip, n] of Object.entries(await res.json())) names.set(ip, n);
   } catch (e) {}
+  // as in resolveNames: what was not found now may be asked for again
+  setTimeout(() => ask.forEach(ip => { if (!names.has(ip)) asked.delete(ip); }), 60000);
+  if (seq !== loadSeq) return dropped();
 }
 views.sankey = async (el) => {
   // host: host → application → country; segment: network → application →
@@ -1925,7 +1982,7 @@ views.sankey = async (el) => {
       }
     }));
     sEl.innerHTML = s + '</svg>';
-    sEl.querySelectorAll('path[data-l]').forEach(p => { p.onmousemove = e => showTip(e, `<div class="t">${esc(p.dataset.l)}</div><b>${fmtBytes(+p.dataset.v)}</b> <span class="muted">L${+p.dataset.lv + 1} · ${esc(t('sb.avg'))} ${fmtBps(+p.dataset.v * 8 / Math.max(1, spanMs() / 1000))}</span>`); p.onmouseleave = hideTip; });
+    sEl.querySelectorAll('path[data-l]').forEach(p => { p.onmousemove = e => showTip(e, `<div class="t">${esc(p.dataset.l)}</div><b>${fmtBytes(+p.dataset.v)}</b> <span class="muted">${esc(t('sb.avg'))} ${fmtBps(+p.dataset.v * 8 / Math.max(1, spanMs() / 1000))}</span>`); p.onmouseleave = hideTip; });
     sEl.querySelectorAll('[data-k]').forEach(r => r.onclick = e => {
       e.stopPropagation(); const ci = +r.dataset.c, kk = r.dataset.k; if (kk === '__other__') return;
       openPop({k: field[ci], v: kk, label: label(ci, kk)}, r.getBoundingClientRect());
@@ -2190,10 +2247,10 @@ async function embedPanel(el) {
         <td class="nw" style="text-align:end">${reg ? `<button class="btn sm" data-emed="${i}">${esc(t('emb.edit'))}</button> <button class="btn sm" data-emrot="${i}">${esc(t('emb.rotate'))}</button> ` : ''}<button class="btn sm danger" data-emdel="${i}">${esc(t('emb.revoke'))}</button></td></tr>`).join('')}</table>`
       : `<div class="empty">${esc(t('emb.none'))}</div>`}
     <p class="embnote">${esc(t('emb.rate', {n: nf(d.per_minute || 60)}))}</p>`;
-  const send = async (method, path, body) => {
+  const send = async (method, path, body, say = toast) => {
     const r = await fetch('/api/embeds' + path, {method, headers: {'Content-Type': 'application/json'}, body: body ? JSON.stringify(body) : undefined});
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { toast(j.code === 'not_registered' ? t('emb.locked') : (failText(r, j))); return null; }
+    if (!r.ok) { say(j.code === 'not_registered' ? t('emb.locked') : (failText(r, j))); return null; }
     return j;
   };
   // the key, shown this once, as the link the platform builds
@@ -2204,14 +2261,10 @@ async function embedPanel(el) {
     $('#embKey').innerHTML = `<div class="embkey"><b>${esc(t('emb.key_once'))}</b>
       <label>${esc(t('emb.link'))}</label><div class="embcopy"><code>${esc(link)}</code><button class="btn sm" data-copy="${esc(link)}">${esc(t('emb.copy'))}</button></div>
       <label>${esc(t('emb.frame'))}</label><div class="embcopy"><code>${esc(frame)}</code><button class="btn sm" data-copy="${esc(frame)}">${esc(t('emb.copy'))}</button></div></div>`;
-    el.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
-      try { await navigator.clipboard.writeText(b.dataset.copy); toast(t('emb.copied')); } catch (e) { toast(b.dataset.copy); }
-    });
+    el.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => copyText(b.dataset.copy, t('emb.copied')));
   };
   const edit = async x => {
-    const v = await embedForm(x || {});
-    if (!v) return;
-    const j = await send('POST', '', {...v, id: x?.id || ''});
+    const j = await embedForm(x || {}, (v, say) => send('POST', '', {...v, id: x?.id || ''}, say));
     if (!j) return;
     if (j.key) showKey(j.key); else embedPanel(el);
   };
@@ -2229,30 +2282,43 @@ async function embedPanel(el) {
     if (await send('DELETE', '?id=' + encodeURIComponent(x.id))) embedPanel(el);
   });
 }
-// embedForm asks for one platform's name and limits; one entry per line.
-function embedForm(x) {
+// askForm opens a dialog and gives what save answered, or null when it was
+// closed. The dialog stays, with what was typed, until save went through:
+// save(what values gives, say) says why it did not.
+function askForm(html, values, save) {
   return new Promise(resolve => {
-    const area = (k, v, hint, ph) => `<div class="afield afwide"><label for="emf_${k}">${esc(t('emb.f_' + k))}</label>
-      <textarea id="emf_${k}" name="${k}" rows="3" placeholder="${esc(ph)}">${esc((v || []).join('\n'))}</textarea><span class="afhint">${esc(t(hint))}</span></div>`;
     const dlg = document.createElement('dialog');
     dlg.className = 'aedit embdlg';
-    dlg.innerHTML = `<form method="dialog"><h2>${esc(x.name || t('emb.new'))}</h2><div class="aform">
+    // Cancel is no submit button: the Enter key presses the first of those
+    dlg.innerHTML = `<form method="dialog">${html}<div class="afmsg" role="alert"></div><div class="afbtns"><button type="button" class="btn" data-cancel>${esc(t('rk.cancel'))}</button><button type="submit" class="btn primary">${esc(t('rk.save'))}</button></div></form>`;
+    document.body.appendChild(dlg);
+    const msg = dlg.querySelector('.afmsg'), ok = dlg.querySelector('.primary');
+    dlg.addEventListener('close', () => { dlg.remove(); resolve(null); });
+    dlg.querySelector('[data-cancel]').onclick = () => dlg.close();
+    dlg.querySelector('form').onsubmit = async e => {
+      e.preventDefault();
+      msg.textContent = ''; ok.disabled = true;
+      const j = await save(values(dlg), s => { msg.textContent = s; }).catch(() => { msg.textContent = t('err.network'); });
+      ok.disabled = false;
+      if (j) { resolve(j); dlg.close(); }
+    };
+    dlg.showModal();
+    dlg.querySelector('input')?.focus();
+  });
+}
+// embedForm asks for one platform's name and limits; one entry per line.
+function embedForm(x, save) {
+  const area = (k, v, hint, ph) => `<div class="afield afwide"><label for="emf_${k}">${esc(t('emb.f_' + k))}</label>
+      <textarea id="emf_${k}" name="${k}" rows="3" placeholder="${esc(ph)}">${esc((v || []).join('\n'))}</textarea><span class="afhint">${esc(t(hint))}</span></div>`;
+  return askForm(`<h2>${esc(x.name || t('emb.new'))}</h2><div class="aform">
         <div class="afield afwide"><label for="emf_name">${esc(t('emb.f_name'))}</label><input id="emf_name" name="name" value="${esc(x.name || '')}" maxlength="80"></div>
         ${area('ranges', x.ranges, 'emb.f_ranges_hint', '203.0.113.0/24\n198.51.100.10')}
         ${area('origins', x.origins, 'emb.f_origins_hint', 'assets.example.com')}
         ${area('clients', x.clients, 'emb.f_clients_hint', '192.0.2.0/24')}
-      </div><div class="afbtns"><button class="btn" value="cancel">${esc(t('rk.cancel'))}</button><button class="btn primary" value="ok">${esc(t('rk.save'))}</button></div></form>`;
-    document.body.appendChild(dlg);
-    dlg.addEventListener('close', () => {
-      const lines = n => dlg.querySelector(`[name="${n}"]`).value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
-      const out = {name: dlg.querySelector('[name="name"]').value.trim(), ranges: lines('ranges'), origins: lines('origins'), clients: lines('clients')};
-      const ok = dlg.returnValue === 'ok';
-      dlg.remove();
-      resolve(ok ? out : null);
-    });
-    dlg.showModal();
-    dlg.querySelector('input')?.focus();
-  });
+      </div>`, dlg => {
+    const lines = n => dlg.querySelector(`[name="${n}"]`).value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+    return {name: dlg.querySelector('[name="name"]').value.trim(), ranges: lines('ranges'), origins: lines('origins'), clients: lines('clients')};
+  }, save);
 }
 
 
@@ -2383,7 +2449,11 @@ views.billing = async (el) => {
   const backToList = () => { billObj = null; billTrail = []; load(); };
 
   // ---- one object's bill: it takes the place of the list
+  let turn = 0;           // only the answer to the last question is shown
+  let composing = false;  // an input method is at work in the search box
+  let askTimer = 0;
   const loadDetail = async (kind, name, trail) => {
+    const n = ++turn;
     billObj = {kind, name};
     billTrail = trail || [{kind, name}];
     showStmt(false);
@@ -2393,6 +2463,7 @@ views.billing = async (el) => {
     p.set(kind === 'product' ? 'product' : kind === 'pool' ? 'pool' : kind === 'subnet' ? 'subnet' : kind === 'group' ? 'group' : 'vip', name);
     const res = await fetch('/api/billing?' + p).catch(() => null);
     const j = res ? await res.json().catch(() => ({})) : {};
+    if (n !== turn) return;
     const back = ro ? '' : `<button class="btn blback" id="blBack">‹ ${esc(t('bill.back'))}</button>`;
     if (!res || !res.ok) { box.innerHTML = `${back}<div class="panel"><div class="empty">${esc(res ? failText(res, j) : t('err.network'))}</div></div>`; if (!ro) $('#blBack').onclick = backToList; return; }
     const inside = Math.max(0, j.in_bytes + j.out_bytes - j.bytes);
@@ -2472,8 +2543,12 @@ views.billing = async (el) => {
     const box = $('#blMain');
     say('');
     const keepSearch = ($('#blSearch') || {}).value || '';
+    const n = ++turn;
     const res = await fetch('/api/billing/overview?' + overviewParams()).catch(() => null);
     const j = res ? await res.json().catch(() => ({})) : {};
+    // while a word is being composed the box is not taken away; the end of
+    // the composition asks again
+    if (n !== turn || composing) return;
     if (!res || !res.ok) {
       box.innerHTML = `<div class="panel">${j.code === 'not_registered'
         ? `<div class="verdict warn">${esc(t('bill.locked'))}</div>`
@@ -2485,7 +2560,9 @@ views.billing = async (el) => {
     const money = v => fmtMoney(v, j.currency, j.currency_decimals);
     const priced = sm.amount != null;
     const maxShare = Math.max(0.0001, ...rows.map(r => r.share || 0));
-    const searchOn = keepSearch || (j.total_rows || 0) > 10;
+    // what was typed since the question was asked stays, with the cursor
+    const s0 = $('#blSearch'), typing = s0 && document.activeElement === s0, typed = s0 ? s0.value : '', at = s0 ? s0.selectionStart : 0;
+    const searchOn = keepSearch || typed || (j.total_rows || 0) > 10;
     box.innerHTML = `
       <div class="panel"><div class="kpis blkpis">
         ${priced ? kpi(esc(t('bill.accrued')), money(sm.amount), `${esc(t('bill.vs_prev'))} ${sm.prev_amount ? fmtDelta((sm.amount - sm.prev_amount) / sm.prev_amount * 100) : '—'}`) : ''}
@@ -2497,7 +2574,7 @@ views.billing = async (el) => {
       <div class="panel">
         <div class="blhead"><h2>${esc(t('bill.tab_usage'))}</h2>
           <span class="grow"></span>
-          ${searchOn ? `<input id="blSearch" type="search" placeholder="${esc(t('bill.search'))}" aria-label="${esc(t('bill.search'))}" value="${esc(keepSearch)}">` : ''}
+          ${searchOn ? `<input id="blSearch" type="search" placeholder="${esc(t('bill.search'))}" aria-label="${esc(t('bill.search'))}" value="${esc(typed)}">` : ''}
           <label class="bllab">${esc(t('bill.group_by'))} <select id="blGroup">${['product', 'pool', 'group', 'ip', 'subnet', 'object'].map(k => `<option value="${k}" ${billGroup === k ? 'selected' : ''}>${esc(t('bill.g_' + k))}</option>`).join('')}</select></label>
         </div>
         ${j.truncated ? `<p class="blcut" role="status">${esc(t('bill.cut', {n: nf(j.counted), total: nf(j.objects)}))}</p>` : ''}
@@ -2552,8 +2629,11 @@ views.billing = async (el) => {
     if (np) np.onclick = () => { billOffset += 50; load(); };
     const sb = $('#blSearch');
     if (sb) {
-      let timer = 0;
-      sb.oninput = () => { clearTimeout(timer); timer = setTimeout(async () => { billOffset = 0; await load(); const n = $('#blSearch'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 350); };
+      if (typing) { sb.focus(); sb.setSelectionRange(at, at); }
+      const ask = () => { clearTimeout(askTimer); askTimer = setTimeout(() => { if (!$('#blSearch') || composing) return; billOffset = 0; load(); }, 350); };
+      sb.oninput = e => { if (!e.isComposing) ask(); };
+      sb.oncompositionstart = () => { composing = true; };
+      sb.oncompositionend = () => { composing = false; ask(); };
     }
   };
   const downloadExport = async (singleParams, single) => {
@@ -2597,12 +2677,12 @@ views.billing = async (el) => {
   }
   const reload = () => billObj && billTrail.length ? loadDetail(billObj.kind, billObj.name, billTrail) : load();
   wireSeg('#blRanges', k => {
-    billRange = k;
+    billRange = k; billOffset = 0;
     $('#blCustom').hidden = billRange !== 'custom';
     if (billRange !== 'custom') reload();
   });
   wireSeg('#blFmt', k => { billFmt = k; });
-  $('#blGo').onclick = reload;
+  $('#blGo').onclick = () => { billOffset = 0; reload(); };
   if (!ro) {
     $('#blExpBtn').onclick = () => { const x = $('#blExport'); x.hidden = !x.hidden; $('#blExpBtn').setAttribute('aria-expanded', String(!x.hidden)); };
     $('#blDownload').onclick = () => downloadExport(null, false);
@@ -2756,23 +2836,19 @@ async function roPanel(el) {
         <td class="nw" style="text-align:end">${reg ? `<button class="btn sm" data-roed="${i}">${esc(t('emb.edit'))}</button> <button class="btn sm" data-ropw="${i}">${esc(t('ro.resetpw'))}</button> ` : ''}<button class="btn sm danger" data-rodel="${i}">${esc(t('ro.delete'))}</button></td></tr>`).join('')}</table>`
       : `<div class="empty">${esc(t('ro.none'))}</div>`}
     <p class="embnote">${esc(t('ro.rate', {n: nf(d.per_minute || 60)}))}</p>`;
-  const send = async (method, path, body) => {
+  const send = async (method, path, body, say = toast) => {
     const r = await fetch('/api/readonly' + path, {method, headers: {'Content-Type': 'application/json'}, body: body ? JSON.stringify(body) : undefined});
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { toast(j.code === 'not_registered' ? t('ro.locked') : failText(r, j)); return null; }
+    if (!r.ok) { say(j.code === 'not_registered' ? t('ro.locked') : failText(r, j)); return null; }
     return j;
   };
   const create = async () => {
-    const v = await roForm(null);
-    if (!v) return;
-    if (await send('POST', '', v)) roPanel(el);
+    if (await roForm(null, (v, say) => send('POST', '', v, say))) roPanel(el);
   };
   if ($('#roNew')) $('#roNew').onclick = create;
   el.querySelectorAll('[data-roed]').forEach(b => b.onclick = async () => {
     const x = accts[+b.dataset.roed];
-    const v = await roForm(x);
-    if (!v) return;
-    if (await send('POST', '/update', {user: x.user, kind: v.kind, object: v.object, disabled: v.disabled})) roPanel(el);
+    if (await roForm(x, (v, say) => send('POST', '/update', {user: x.user, kind: v.kind, object: v.object, disabled: v.disabled}, say))) roPanel(el);
   });
   el.querySelectorAll('[data-ropw]').forEach(b => b.onclick = async () => {
     const x = accts[+b.dataset.ropw];
@@ -2788,11 +2864,8 @@ async function roPanel(el) {
 }
 // roForm asks for a new account's name, password and binding, or for an
 // existing account's new binding and state.
-function roForm(x) {
-  return new Promise(resolve => {
-    const dlg = document.createElement('dialog');
-    dlg.className = 'aedit embdlg';
-    dlg.innerHTML = `<form method="dialog"><h2>${esc(x ? x.user : t('ro.new'))}</h2><div class="aform">
+function roForm(x, save) {
+  return askForm(`<h2>${esc(x ? x.user : t('ro.new'))}</h2><div class="aform">
         ${x ? '' : `<div class="afield"><label for="rof_user">${esc(t('ro.f_user'))}</label><input id="rof_user" name="user" maxlength="64"></div>
         <div class="afield"><label for="rof_pw">${esc(t('ro.f_password'))}</label><input id="rof_pw" name="password" type="text" autocomplete="off"></div>`}
         <div class="afield"><label for="rof_kind">${esc(t('bill.object'))}</label>
@@ -2800,20 +2873,13 @@ function roForm(x) {
         <div class="afield afwide"><label for="rof_object">${esc(t('ro.f_object'))}</label><input id="rof_object" name="object" value="${esc(x ? x.object : '')}"><span class="afhint">${esc(t('ro.f_object_hint'))}</span></div>
         ${x ? `<div class="afield"><label for="rof_dis">${esc(t('ro.col_state'))}</label>
           <select id="rof_dis" name="disabled"><option value="" ${x.disabled ? '' : 'selected'}>${esc(t('ro.on'))}</option><option value="1" ${x.disabled ? 'selected' : ''}>${esc(t('ro.off'))}</option></select></div>` : ''}
-      </div><div class="afbtns"><button class="btn" value="cancel">${esc(t('rk.cancel'))}</button><button class="btn primary" value="ok">${esc(t('rk.save'))}</button></div></form>`;
-    document.body.appendChild(dlg);
-    dlg.addEventListener('close', () => {
-      const q = n => dlg.querySelector(`[name="${n}"]`);
-      const out = {kind: q('kind').value, object: q('object').value.trim()};
-      if (!x) { out.user = q('user').value.trim(); out.password = q('password').value; }
-      if (x) out.disabled = q('disabled').value === '1';
-      const ok = dlg.returnValue === 'ok';
-      dlg.remove();
-      resolve(ok ? out : null);
-    });
-    dlg.showModal();
-    dlg.querySelector('input')?.focus();
-  });
+      </div>`, dlg => {
+    const q = n => dlg.querySelector(`[name="${n}"]`);
+    const out = {kind: q('kind').value, object: q('object').value.trim()};
+    if (!x) { out.user = q('user').value.trim(); out.password = q('password').value; }
+    if (x) out.disabled = q('disabled').value === '1';
+    return out;
+  }, save);
 }
 
 // ------------------------------------------------------------ offline analysis
@@ -3011,8 +3077,11 @@ function feedHints() {
     ${FEEDS.map(([n, u, c]) => `<tr><td class="nw">${esc(n)}</td><td class="nw">${esc(t('thr.cat.' + c))}</td><td style="word-break:break-all"><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u)}</a></td></tr>`).join('')}</table></details>`;
 }
 views.threats = async (el) => {
-  const d = await api('threats', {limit: 66});
-  const rows = d.rows || [], lists = d.lists || {};
+  // the figures at the top are of all matches, up to the most the server
+  // gives; the table shows the largest
+  const MOST = 1000, SHOWN = 66;
+  const d = await api('threats', {limit: MOST});
+  const rows = d.rows || [], lists = d.lists || {}, least = rows.length >= MOST ? '≥ ' : '';
   const outRows = rows.filter(r => r.extra.split('|')[1] === '1');
   const hosts = new Set(rows.map(r => r.extra.split('|')[1] === '2' ? r.key3 : r.key2));
   const sent = outRows.reduce((s, r) => s + r.wire, 0);
@@ -3023,14 +3092,14 @@ views.threats = async (el) => {
   const where = t('nav.sources') + ' → ' + t('nav.geodb');
   el.innerHTML = `${threatTabs('threats')}<div class="grid">
     <div class="panel c12"><div class="kpis k4">
-      <div class="kpi"><div class="lab">${t('thr.hosts')}</div><div class="n">${nf(hosts.size)}</div></div>
-      <div class="kpi"><div class="lab">${t('thr.upload')}</div><div class="n ${sent ? 'up' : ''}">${fmtBytes(sent)}</div></div>
-      <div class="kpi"><div class="lab">${t('thr.flows')}</div><div class="n">${nf(rows.reduce((s, r) => s + r.flows, 0))}</div></div>
+      <div class="kpi"><div class="lab">${t('thr.hosts')}</div><div class="n">${least}${nf(hosts.size)}</div></div>
+      <div class="kpi"><div class="lab">${t('thr.upload')}</div><div class="n ${sent ? 'up' : ''}">${least}${fmtBytes(sent)}</div></div>
+      <div class="kpi"><div class="lab">${t('thr.flows')}</div><div class="n">${least}${nf(rows.reduce((s, r) => s + r.flows, 0))}</div></div>
       <div class="kpi"><div class="lab">${t('thr.lists')}</div><div class="n">${nf(nLists)}</div><div class="d muted">${esc(t('thr.entries', {n: nf(nEntries)}))} ${manage}</div></div>
     </div></div>
     ${window.T66.trust.ownPanel(d)}
-    ${panel('c12', t('thr.table'), t('thr.sub'), !nLists ? `<div class="empty">${esc(t('thr.no_lists', {where}))}</div>` : `<table><tr><th>${t('col.list')}</th><th>${t('col.client')}</th><th>${t('col.server')}</th><th>${t('col.country')}</th><th>${t('col.asn')}</th><th>${t('col.direction')}</th><th class="num">${t('col.traffic')}</th><th class="num">${t('col.flows')}</th>${admOnly('<th><span class="vh">#</span></th>')}</tr>
-      ${rows.map(r => { const [cc, dir] = r.extra.split('|'); const out = dir === '1'; return `<tr><td>${status(out ? 'bad' : 'warn', listName(r.key))}</td><td>${ipCell(r.key2)}</td><td>${ipCell(r.key3)}</td><td>${cc ? V('country', cc, country(cc)) : ''}</td><td>${r.asn ? `AS${r.asn}${r.org ? ` <span class="muted">${esc(r.org)}</span>` : ''}` : ''}</td><td class="${out ? 'up' : ''}">${t('dir.' + dir)}</td><td class="num ${out ? 'up' : ''}">${fmtBytes(r.wire)}</td><td class="num">${nf(r.flows)}</td>${admOnly(`<td class="nw" style="text-align:end">${window.T66.trust.button(r.listed)}</td>`)}</tr>`; }).join('') || `<tr><td colspan="9" class="empty">${t('thr.none')}</td></tr>`}</table>`)}
+    ${panel('c12', t('thr.table'), t('thr.sub') + (rows.length > SHOWN ? ' · ' + esc(t('tun.shown', {n: nf(SHOWN), all: least + nf(rows.length)})) : ''), !nLists ? `<div class="empty">${esc(t('thr.no_lists', {where}))}</div>` : `<table><tr><th>${t('col.list')}</th><th>${t('col.client')}</th><th>${t('col.server')}</th><th>${t('col.country')}</th><th>${t('col.asn')}</th><th>${t('col.direction')}</th><th class="num">${t('col.traffic')}</th><th class="num">${t('col.flows')}</th>${admOnly('<th><span class="vh">#</span></th>')}</tr>
+      ${rows.slice(0, SHOWN).map(r => { const [cc, dir] = r.extra.split('|'); const out = dir === '1'; return `<tr><td>${status(out ? 'bad' : 'warn', listName(r.key))}</td><td>${ipCell(r.key2)}</td><td>${ipCell(r.key3)}</td><td>${cc ? V('country', cc, country(cc)) : ''}</td><td>${r.asn ? `AS${r.asn}${r.org ? ` <span class="muted">${esc(r.org)}</span>` : ''}` : ''}</td><td class="${out ? 'up' : ''}">${t('dir.' + dir)}</td><td class="num ${out ? 'up' : ''}">${fmtBytes(r.wire)}</td><td class="num">${nf(r.flows)}</td>${admOnly(`<td class="nw" style="text-align:end">${window.T66.trust.button(r.listed)}</td>`)}</tr>`; }).join('') || `<tr><td colspan="9" class="empty">${t('thr.none')}</td></tr>`}</table>`)}
   </div>`;
 };
 
@@ -3171,11 +3240,11 @@ const tcpFlags = f => ['FIN', 'SYN', 'RST', 'PSH', 'ACK', 'URG'].filter((_, i) =
 const tunId = x => !x.id ? '—' : ENCAP[x.encap] === 'L2TP' ? (x.id >>> 16) + '/' + (x.id & 65535) : String(x.id);
 views.tunnels = async (el) => {
   if (!paid()) return paidPage(el, 'tunnels');
-  const sel = state.tun;
-  const d = await api('tunnels', sel ? {encap: sel.encap, id: sel.id, a: sel.a, b: sel.b} : {});
+  const sel = state.tun, used = pageFilters();
+  const d = await api('tunnels', sel ? {encap: sel.encap, id: sel.id, a: sel.a, b: sel.b} : {}, used);
   const tunnels = d.tunnels || [], convs = d.convs || [], hosts = d.top_hosts || [], svcs = d.services || [], se = d.series || {names: [], values: []};
   if (!tunnels.length) {
-    el.innerHTML = `<div class="panel"><div class="ph"><h2>${t('nav.tunnels')}</h2></div><p class="empty">${esc(t(state.f.length ? 'tun.nomatch' : 'tun.none'))}</p></div>`;
+    el.innerHTML = `<div class="panel"><div class="ph"><h2>${t('nav.tunnels')}</h2></div><p class="empty">${esc(t(used.length ? 'tun.nomatch' : 'tun.none'))}</p></div>`;
     return;
   }
   const other = `<span class="muted">${esc(t('tun.other'))}</span>`, inner = ip => ip ? ipCell(ip) : other;
@@ -3191,7 +3260,7 @@ views.tunnels = async (el) => {
   const areas = se.names.map((k, i) => ({name: serName(k), color: k === '__other__' ? 'var(--other)' : COLORS[i], data: se.values[i]}));
   const hmax = Math.max(1, ...hosts.map(h => h.in + h.out)), smax = Math.max(1, ...svcs.map(v => v.bytes)), tmax = Math.max(1, ...tunnels.map(x => x.bytes));
   const kpi = (lab, n, sub) => `<div class="kpi"><div class="lab">${esc(lab)}</div><div class="n">${n}</div><div class="d muted">${sub || '&nbsp;'}</div></div>`;
-  const share = d.all > 0 && !state.f.some(f => f.k === 'ip') ? esc(t('tun.share', {p: nf(100 * d.bytes / d.all, 1) + '%'})) : '';
+  const share = d.all > 0 && used.every(f => f.f === 'exporter') ? esc(t('tun.share', {p: nf(100 * d.bytes / d.all, 1) + '%'})) : '';
   el.innerHTML = `<div class="grid">
     <div class="panel c12"><div class="ph"><h2>${sel ? esc(title(sel)) : t('nav.tunnels')}</h2><span class="sub">${esc(t('tun.sub'))}</span>
       ${sel ? `<button class="btn" id="tunAll" style="margin-inline-start:auto">${esc(t('tun.all'))}</button>` : ''}</div>
@@ -3221,7 +3290,7 @@ views.tunnels = async (el) => {
   });
 };
 views.records = async (el) => {
-  const key = state.r + JSON.stringify(state.f);
+  const key = JSON.stringify([state.r, state.cf, state.ct, state.ifv, state.ds, state.f]);
   if (state.rk !== key) { state.rk = key; state.rp = 0; }
   const per = state.rps || 50, page = state.rp || 0;
   const live = state.rl && !inSB();
@@ -3230,7 +3299,7 @@ views.records = async (el) => {
   if (rows.some(r => r.threat)) on.add('list'); // a mark is shown whatever columns are chosen
   const cols = REC_COLS.filter(c => on.has(c[0])).map(c => c[0]);
   const cell = (c, r) => ({
-    time: `<span class="muted nw">${new Intl.DateTimeFormat(LANG, {hour: '2-digit', minute: '2-digit', second: '2-digit'}).format(new Date(r.ts))}</span>`,
+    time: `<span class="muted nw">${fmtRecTime(r.ts)}</span>`,
     client: ipCell(r.client), cport: `<span class="muted">${r.cport || ''}</span>`, server: ipCell(r.server),
     port: r.port ? V('port', r.port + '/' + (r.proto === 6 ? 'tcp' : r.proto === 17 ? 'udp' : r.proto), r.port) : '—', proto: V('proto', r.proto, proto(r.proto)), app: V('app', r.app, r.app),
     country: r.dir === 3 ? `<span class="muted">${t('internal')}</span>` : (r.cc ? V('country', r.cc, country(r.cc)) : '—'),
@@ -3478,7 +3547,7 @@ views.ifaces = async (el) => {
 // ------------------------------------------------------ 95th percentile
 // snmpOf opens the form for how a device is read over SNMP
 const snmpOf = async (exporter, name) => {
-  const d = await api('sources').catch(() => ({}));
+  const d = await api('sources', {}, state.f, true).catch(() => ({}));
   window.T66.snmpForm(exporter, name, (d.snmp || []).find(x => x.exporter === exporter), () => render());
 };
 // The allow-list: whose datagrams the collectors read. Off, it offers the
@@ -3700,6 +3769,7 @@ views.geodb = async (el) => {
   });
   $('#geoFile').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
+    e.target.value = '';  // or the same file, chosen again after a failure, is no change
     const msg = $('#geoMsg'); msg.style.color = ''; msg.textContent = t('geo.uploading');
     try {
       const res = await fetch('/api/geo', {method: 'POST', body: f});
@@ -3939,6 +4009,7 @@ views.license = async (el) => {
   };
   if ($('#logoFile')) $('#logoFile').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
+    e.target.value = '';
     const res = await fetch('/api/logo', {method: 'POST', body: f});
     const j = await res.json().catch(() => ({}));
     logoDone(res.ok, res.ok ? t('logo.saved') : (failText(res, j)));
@@ -3952,7 +4023,7 @@ views.license = async (el) => {
 // Integrations has tabs for what traffic66 hands to other systems
 // (syslog, embedded charts, read-only accounts), the traffic limits and
 // the alerts.
-views.tokens = el => licensed() ? views.account(el) : void (el.innerHTML = `${setTabs('tokens')}<div class="grid"><div class="panel c12">${paywall(t('acct.tok_title'), t('acct.tok_sub'), 'pay.note_std')}</div></div>`);
+views.tokens = el => !(me && me.admin && !me.fixed && !me.must_change) ? go('account') : licensed() ? views.account(el) : void (el.innerHTML = `${setTabs('tokens')}<div class="grid"><div class="panel c12">${paywall(t('acct.tok_title'), t('acct.tok_sub'), 'pay.note_std')}</div></div>`);
 views.integrations = async (el) => {
   const ITABS = [['syslog', 'sl.title'], ...(adm() ? [['embed', 'emb.title'], ['ro', 'ro.title']] : []), ['limits', 'lm.title'], ...(adm() ? [['notify', 'nt.title'], ['report', 'rp.title']] : [])];
   const tab = ITABS.some(([v]) => v === state.it) ? state.it : 'syslog';
@@ -4032,7 +4103,7 @@ views.detail = async (el) => {
       ? panel('c6', t('det.services'), '', table(s1, ['col.port', 'col.app'], r => [V('port', r.key, portLab(r.key)), esc(r.extra)])) + panel('c6', t('ov.country'), '', table(s2, ['col.country'], r => [V('country', r.key, country(r.key))]))
       : panel('c6', t('det.clients'), '', table(s1, ['col.client'], r => [ipCell(r.key)])) + panel('c6', t('det.servers'), '', table(s2, ['col.server', 'col.country'], r => [ipCell(r.key), r.extra ? esc(country(r.extra)) : '']))}
     ${panel('c12', t('det.flows'), esc(t('rec.latest', {n: rr.length})), `<div style="overflow-x:auto"><table><tr><th>${t('rc.time')}</th><th>${t('rc.client')}</th><th>${t('rc.server')}</th><th class="num">${t('rc.port')}</th><th>${t('rc.app')}</th><th>${t('rc.country')}</th><th class="num">${t('rc.traffic')}</th></tr>
-      ${rr.map(r => `<tr><td class="muted nw">${new Intl.DateTimeFormat(LANG, {hour: '2-digit', minute: '2-digit', second: '2-digit'}).format(new Date(r.ts))}</td><td>${ipCell(r.client)}</td><td>${ipCell(r.server)}</td><td class="num">${r.port ? V('port', r.port + '/' + (r.proto === 6 ? 'tcp' : r.proto === 17 ? 'udp' : r.proto), r.port) : '—'}</td><td>${V('app', r.app, r.app)}</td><td>${r.dir === 3 ? `<span class="muted">${t('internal')}</span>` : (r.cc ? V('country', r.cc, country(r.cc)) : '—')}</td><td class="num">${fmtBytes(r.wire)}</td></tr>`).join('') || `<tr><td colspan="7" class="empty">${emptyText()}</td></tr>`}</table></div>`)}
+      ${rr.map(r => `<tr><td class="muted nw">${fmtRecTime(r.ts)}</td><td>${ipCell(r.client)}</td><td>${ipCell(r.server)}</td><td class="num">${r.port ? V('port', r.port + '/' + (r.proto === 6 ? 'tcp' : r.proto === 17 ? 'udp' : r.proto), r.port) : '—'}</td><td>${V('app', r.app, r.app)}</td><td>${r.dir === 3 ? `<span class="muted">${t('internal')}</span>` : (r.cc ? V('country', r.cc, country(r.cc)) : '—')}</td><td class="num">${fmtBytes(r.wire)}</td></tr>`).join('') || `<tr><td colspan="7" class="empty">${emptyText()}</td></tr>`}</table></div>`)}
   </div>`;
   tsChart($('#chDet'), {times: series.times, areas, lines, settledTo: series.settled_to, dataFrom: series.data_from});
   el.querySelectorAll('[data-drole]').forEach(b => b.onclick = () => { state.det = {...det, role: b.dataset.drole}; render(); });
@@ -4060,7 +4131,7 @@ function peersBox(box, table, fs, role, key, self) {
       // as the client its peers are the servers it reached, as the server the clients that came;
       // both: the two lists added up by address
       const dims = role === 'client' ? ['peer_srv'] : role === 'server' ? ['peer_cli'] : ['peer_srv', 'peer_cli'];
-      const got = await Promise.all(dims.map(d => api('topn', {dim: d, limit: 30}, fs)));
+      const got = await Promise.all(dims.map(d => api('topn', {dim: d, limit: 30}, fs, true)));
       const m = new Map();
       got.forEach(g => (g.rows || []).filter(r => r.key !== self).forEach(r => { const o = m.get(r.key); if (o) o.wire += r.wire; else m.set(r.key, {...r}); }));
       const rows = [...m.values()].sort((a, b) => b.wire - a.wire).slice(0, 15);
@@ -4078,7 +4149,7 @@ function peersBox(box, table, fs, role, key, self) {
 // ------------------------------------------------------------ shell
 // Settings, data cleanup, offline analysis and live flow records have no use
 // for the time range, refresh and copy link.
-const NOBAR_VIEWS = new Set(['help', 'sources', 'cleanup', 'sandbox', 'account', 'tokens', 'auth', 'names', 'geodb', 'license', 'integrations', 'billing', 'library']);
+const NOBAR_VIEWS = new Set(['help', 'sources', 'cleanup', 'sandbox', 'account', 'tokens', 'auth', 'names', 'geodb', 'ssl', 'license', 'integrations', 'billing', 'library']);
 function renderBar() {
   const off = NOBAR_VIEWS.has(state.v) || (state.v === 'records' && state.rl);
   if (off) $('#range').hidden = true;
@@ -4113,8 +4184,11 @@ function renderSB() {
   if ($('#sbBack')) $('#sbBack').onclick = () => { state.ds = ''; render(); };
   if ($('#sbPick')) $('#sbPick').onchange = async e => { if (await sbSelect(e.target.value)) render(); };
 }
-// sbSelect makes one capture file the one every page shows.
+// sbSelect makes one capture file the one every page of this browser window
+// shows. The server keeps it as the first one shown to whoever opens the
+// capture files next; those who are reading another one go on with that.
 async function sbSelect(name) {
+  state.sf = name;
   if (name === sbInfo.active && sbInfo.ready) return true;
   const res = await fetch('/api/sandbox/active?name=' + encodeURIComponent(name), {method: 'POST'});
   const j = await res.json().catch(() => ({}));
@@ -4127,14 +4201,23 @@ function fmtDur(ms) {
   return m < 120 ? t('sb.min', {n: nf(m)}) : t('sb.hours', {n: nf(m / 60, 1)});
 }
 async function loadSB() {
-  try { const res = await fetch('/api/sandbox'); if (res.ok) sbInfo = await res.json(); } catch (e) {}
+  try { const res = await fetch('/api/sandbox' + (state.sf ? '?file=' + encodeURIComponent(state.sf) : '')); if (res.ok) sbInfo = await res.json(); } catch (e) {}
+  // the file a link names was deleted: the list of what is left, not the
+  // figures of another file
+  if (state.ds && state.sf && sbInfo.active !== state.sf) { state.sf = ''; state.v = 'sandbox'; }
   if (state.ds && !sbInfo.ready) state.ds = '';
   if (offlineMode && sbInfo.ready) state.ds = 'sb';  // nothing else to show
 }
 
-// When the page on screen was last drawn, for the refresh beat below.
-let drawnAt = 0;
+// When the page on screen was last drawn, for the refresh beat below, and
+// since when a drawing is under way: the beat waits for it, for two minutes
+// at most, or a range that takes longer to answer than its beat would be
+// asked for again and again and never be drawn.
+let drawnAt = 0, drawingAt = 0;
+const drawing = () => drawingAt > 0 && Date.now() - drawingAt < 12e4;
 async function render(push) {
+  const seq = ++loadSeq;  // what was asked before this is dropped, see api
+  drawingAt = Date.now();
   // the default password of a new installation is changed before anything else
   if (me?.must_change) state.v = 'account';
   // a read-only account has exactly one page; every other address folds back
@@ -4153,10 +4236,11 @@ async function render(push) {
   document.querySelectorAll('#nav button, #help').forEach(b => b.dataset.v === navV ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   renderRange();
   await renderIfsel();
+  if (seq !== loadSeq) return;
   writeHash(false);
   document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + state.v));
   applyMark();
-  const el = $('#v-' + state.v), seq = ++loadSeq;
+  const el = $('#v-' + state.v);
   partialFrom = 0;
   try {
     // a phone gets the pages worth opening on one
@@ -4166,7 +4250,7 @@ async function render(push) {
   } catch (e) {
     if (e.message !== 'login' && seq === loadSeq) el.innerHTML = errorBox(e);
   }
-  if (seq === loadSeq) { drawnAt = Date.now(); resolveNames(); focusableScroll(el); stackTables(el); }
+  if (seq === loadSeq) { drawnAt = Date.now(); drawingAt = 0; resolveNames(); focusableScroll(el); stackTables(el); }
 }
 function go(v) {
   state.v = v; render(true); window.scrollTo(0, 0);
@@ -4179,6 +4263,7 @@ function licenseeText(L) {
   return t(L.licensee === 'individual' ? 'lic.as_ind' : L.licensee === 'organization' ? 'lic.as_org' : 'lic.as_unknown');
 }
 async function loadStatus() {
+  if (!$('#login').hidden) return;
   try {
     const res = await fetch('/api/status');
     if (res.status === 401) { showLogin(); return; }
@@ -4249,9 +4334,11 @@ function fillSelf() {
 }
 
 function showLogin() {
+  if (!$('#login').hidden) return;
   $('#drawer').close();
   $('#freezeReview').close('cancel');
   $('#app').hidden = true; $('#login').hidden = false;
+  $('#loginErr').hidden = true;
   $('#loginForm [name=user]').focus();
   // the default password, while a new installation (or the demo) still has it
   fetch('/api/loginhint').then(r => r.json()).then(h => {
@@ -4295,6 +4382,8 @@ $('#loginForm').addEventListener('submit', async e => {
   catch (err) { $('#loginErr').hidden = false; $('#loginErr').textContent = t('err.network'); return; }
   if (!res.ok) { $('#loginErr').hidden = false; $('#loginErr').textContent = await loginError(res); return; }
   const j = await res.json().catch(() => ({}));
+  // or it would still be in the form after signing out
+  $('#loginForm [name=password]').value = '';
   $('#login').hidden = true; $('#app').hidden = false;
   if (j.must_change) sessionStorage.setItem('t66.old', f.get('password'));
   await Promise.all([loadStatus(), loadSB(), loadMe()]);
@@ -4314,7 +4403,7 @@ function startTimers() {
   setInterval(loadStatus, 10000);
   // live flow records: every 5 seconds
   setInterval(() => {
-    if (state.v !== 'records' || !state.rl || document.hidden || pop.style.display === 'block' || (state.rp || 0) > 0) return;
+    if (state.v !== 'records' || !state.rl || document.hidden || drawing() || pop.style.display === 'block' || (state.rp || 0) > 0) return;
     if (document.activeElement?.closest?.('.cols, #recPer')) return;
     render();
   }, 5000);
@@ -4329,7 +4418,7 @@ function startTimers() {
   // effect at once instead of at the end of a cycle somebody cannot see.
   setInterval(() => {
     // not while something is being typed or picked (the names form, filters)
-    if (document.hidden || pop.style.display === 'block' || ['TEXTAREA', 'INPUT', 'SELECT'].includes(document.activeElement?.tagName)) return;
+    if (document.hidden || drawing() || pop.style.display === 'block' || ['TEXTAREA', 'INPUT', 'SELECT'].includes(document.activeElement?.tagName)) return;
     if (state.v === 'records' && state.rl) return;  // its own, faster beat
     if (!LIVE_VIEWS.has(state.v)) return;
     // nor while devices are being chosen for the allow-list
@@ -4395,16 +4484,20 @@ async function init() {
     if (b.dataset.v === 'sources' && (inSB() || offlineMode)) { go('account'); return; }
     go(b.dataset.v);
   };
-  $('#share').onclick = () => { navigator.clipboard?.writeText(location.href).then(() => toast(t('top.copied')), () => toast(location.href)); };
+  $('#share').onclick = () => copyText(location.href);
   document.addEventListener('click', e => { if (!e.target.closest('.cols')) { const m = $('#colMenu'); if (m) m.hidden = true; } });
   readHash();
-  window.addEventListener('hashchange', () => { const before = location.hash; readHash(); if (before) render(); });
+  // the address may name another capture file than the one on the page
+  const fromHash = async () => { readHash(); if (state.ds && state.sf && state.sf !== sbInfo.active) await loadSB(); };
+  window.addEventListener('hashchange', async () => { const before = location.hash; await fromHash(); if (before) render(); });
   // Back and Forward return to the previous page, e.g. out of a drill-down
-  window.addEventListener('popstate', () => { state.f = []; state.det = null; readHash(); render(); });
+  window.addEventListener('popstate', async () => { state.f = []; state.det = null; await fromHash(); render(); });
   const res = await fetch('/api/status');
   if (res.status === 401) { showLogin(); return; }
   $('#app').hidden = false;
   await Promise.all([loadStatus(), loadSB(), loadMe()]);
+  // the pages use the scripts loaded after this one; on a slow line they come later than the first answers
+  if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, {once: true}));
   render();
   startTimers();
 }

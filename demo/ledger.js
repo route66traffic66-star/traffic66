@@ -80,6 +80,7 @@ const CELLS = {
 async function view(el) {
   if (!TABS.includes(state.lt)) state.lt = 'device';
   const kind = state.lt;
+  composing = false;
   el.innerHTML = `<div class="seg settabs" role="tablist">${TABS.filter(k => k !== 'history' || adm()).map(k =>
     `<button role="tab" data-lgtab="${k}" aria-selected="${kind === k}">${esc(t('lg.t_' + k))}</button>`).join('')}</div><div id="lgBody"></div>`;
   el.querySelectorAll('[data-lgtab]').forEach(b => b.onclick = () => { state.lt = b.dataset.lgtab; Object.assign(ui, {q: '', st: '', sort: '', off: 0}); render(true); });
@@ -89,19 +90,25 @@ async function view(el) {
 
 const load = (kind, extra) => call('GET', 'ledger?' + new URLSearchParams({kind, ...extra}));
 
+let turn = 0;           // only the answer to the last question is shown
+let composing = false;  // an input method is at work in the search box
 async function list(el, kind) {
-  const box = $('#lgBody', el);
+  const box = $('#lgBody', el), n = ++turn;
   let d;
   try { d = await load(kind, {q: ui.q, state: ui.st, sort: ui.sort, limit: ui.racks && kind === 'device' ? 5000 : PAGE, offset: ui.off}); }
-  catch (e) { box.innerHTML = `<div class="panel"><div class="empty">${esc(e.message)}</div></div>`; return; }
-  if (state.lt !== kind) return;
+  catch (e) { if (n === turn) box.innerHTML = `<div class="panel"><div class="empty">${esc(e.message)}</div></div>`; return; }
+  // while a word is being composed the box is not taken away; the end of the
+  // composition asks again
+  if (state.lt !== kind || n !== turn || composing) return;
+  // what was typed since the question was asked stays, with the cursor
+  const q0 = $('#lgQ', box), typing = q0 && document.activeElement === q0, typed = q0 ? q0.value : ui.q, at = q0 ? q0.selectionStart : 0;
   cur = d;
   const c = d.counts, all = Object.values(c).reduce((x, y) => x + y, 0), racks = ui.racks && kind === 'device';
   const cols = COLS[kind]();
   box.innerHTML = `<div class="bltool">
       <div class="seg" role="group" aria-label="${esc(t('col.status'))}">${['', ...STATES.filter(s => c[s] || ui.st === s)].map(s =>
         `<button data-lgst="${s}" aria-pressed="${ui.st === s}">${esc(s ? t('lg.s_' + s) : t('fd.all'))} <span class="muted">${nf(s ? c[s] || 0 : all)}</span></button>`).join('')}</div>
-      <input id="lgQ" type="search" placeholder="${esc(t('tui.page.search'))}" aria-label="${esc(t('tui.page.search'))}" value="${esc(ui.q)}">
+      <input id="lgQ" type="search" placeholder="${esc(t('tui.page.search'))}" aria-label="${esc(t('tui.page.search'))}" value="${esc(typed)}">
       <span class="grow"></span>
       ${kind === 'device' ? `<div class="seg" role="group">${[[false, 'lg.list'], [true, 'rk.rack']].map(([v, k]) => `<button data-lgrack="${v ? 1 : ''}" aria-pressed="${ui.racks === v}">${esc(t(k))}</button>`).join('')}</div>` : ''}
       ${adm() ? `<button class="btn" id="lgImport">${esc(t('lg.import'))}</button><a class="btn" href="/api/ledger/export?kind=${kind}">${esc(t('bill.export'))}</a><button class="btn primary" id="lgAdd">${esc(t('nm.add'))}</button>` : ''}</div>
@@ -127,8 +134,12 @@ async function list(el, kind) {
     tr.onclick = e => { if (!e.target.closest('a,button:not([data-lgrow])')) open(); };
     tr.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); open(); } };
   });
-  let timer = 0;
-  $('#lgQ').oninput = () => { clearTimeout(timer); timer = setTimeout(async () => { ui.q = $('#lgQ').value; ui.off = 0; await again(); const q = $('#lgQ'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 300); };
+  const q = $('#lgQ', box);
+  if (typing) { q.focus(); q.setSelectionRange(at, at); }
+  const ask = () => { clearTimeout(ui.timer); ui.timer = setTimeout(() => { const x = $('#lgQ'); if (!x || composing) return; ui.q = x.value; ui.off = 0; again(); }, 300); };
+  q.oninput = e => { if (!e.isComposing) ask(); };
+  q.oncompositionstart = () => { composing = true; };
+  q.oncompositionend = () => { composing = false; ask(); };
   const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
   on('#lgPrev', () => { ui.off = Math.max(0, ui.off - PAGE); again(); });
   on('#lgNext', () => { ui.off += PAGE; again(); });

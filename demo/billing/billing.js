@@ -65,9 +65,37 @@ function sums(list, amount) {
   for (const x of list) { const v = amount(x), c = x.invoice; if (v == null || !c) continue; const s = by.get(c.currency) || {a: 0, c}; s.a += v; by.set(c.currency, s); }
   return [...by.values()].map(s => esc(money(s.a, s.c))).join('<br>') || '—';
 }
+// normalises user-entered numbers the same way as billing.ParseMoney:
+// "1,500" -> "1500", "1,500.25" -> "1500.25", "1.500,25" -> "1500.25",
+// "12,50" -> "12.50", while keeping single-dot decimals like "1.500" intact.
+function normNum(v) {
+  let s = String(v ?? '').trim().replace(/[\s\u00a0\u202f'\u2019]/g, '');
+  if (!s) return '';
+  let neg = '';
+  if (s[0] === '-') { neg = '-'; s = s.slice(1); }
+  const hc = s.includes(','), hd = s.includes('.');
+  if (hc && hd) {
+    if (s.lastIndexOf(',') > s.lastIndexOf('.')) {
+      if (s.indexOf(',') === s.lastIndexOf(',')) s = s.replace(/\./g, '').replace(',', '.');
+    } else if (s.indexOf('.') === s.lastIndexOf('.')) {
+      s = s.replace(/,/g, '');
+    }
+  } else if (hc) {
+    if (s.indexOf(',') !== s.lastIndexOf(',')) {
+      if (/^\d{1,3}(,\d{3})+$/.test(s)) s = s.replace(/,/g, '');
+    } else if (/^[1-9]\d{0,2},\d{3}$/.test(s)) {
+      s = s.replace(',', '');
+    } else {
+      s = s.replace(',', '.');
+    }
+  } else if (hd && s.indexOf('.') !== s.lastIndexOf('.')) {
+    if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  }
+  return neg + s;
+}
 // moves the decimal point n places: 6 is 0.06 and back, without a float
 function shiftDec(s, n) {
-  s = String(s ?? '').trim().replace(',', '.');
+  s = normNum(s);
   if (!/^\d+(\.\d+)?$/.test(s)) return null;
   let [a, b = ''] = s.split('.');
   if (n > 0) { b = b.padEnd(n, '0'); a += b.slice(0, n); b = b.slice(n); }
@@ -381,7 +409,7 @@ function contractForm(el, m, k0, custId) {
     <form id="bkEdit"><div id="bkForm"></div><div class="afmsg" role="alert"></div><div class="afbtns bksave"><button type="button" class="btn" data-go="${esc(home)}">${esc(main('nm.cancel'))}</button><button class="btn primary" type="submit">${esc(main('src.save'))}</button></div></form>`;
   draw();
   const form = $('#bkEdit', el), msg = s => { $('.afmsg', form).textContent = s; };
-  const REDRAW = /measure$|\.unit$|\.once$/;
+  const REDRAW = /measure$|\.unit$|\.once$/, FIGURES = ['price', 'upto', 'minimum', 'amount', 'percentile'];
   // the form is drawn again with the cursor where it was
   const redraw = x => { const q = x.dataset.f ? `[data-f="${x.dataset.f}"]` : `[data-obj="${x.dataset.obj}"][value="${CSS.escape(x.value)}"]`; draw(); $(q, el)?.focus(); };
   const tierText = (tiers, n, u) => { const q = dnum(tiers[n - 1]?.upto || 0); return n === tiers.length - 1 ? t('b.above', {q: `${q} ${u}`}) : t('b.upto', {q}); };
@@ -397,9 +425,12 @@ function contractForm(el, m, k0, custId) {
     const keys = path.split('.'), leaf = keys.pop(), at = keys.reduce((o, n) => o[n], k);
     if (leaf === '_last') k.end = val ? addDays(val, 1) : '';
     else if (leaf === '_abs' || leaf === '_kind') {
-      const abs = leaf === '_abs' ? val.replace(/^-/, '') : String(at.value).replace('-', ''), kind = leaf === '_kind' ? val : adjKind(at);
+      const abs = leaf === '_abs' ? normNum(val).replace(/^-/, '') : String(at.value).replace('-', ''), kind = leaf === '_kind' ? val : adjKind(at);
       at.kind = kind.slice(0, -1); at.off = kind.endsWith('-'); at.value = abs === '' ? '' : (at.off ? '-' : '') + abs;
-    } else at[leaf] = leaf === 'cycle_day' || leaf === 'decimals' ? +val : leaf === 'once' ? val === '1' : ['price', 'upto', 'minimum', 'amount', 'percentile'].includes(leaf) ? val.replace(',', '.') : val;
+    } else at[leaf] = leaf === 'cycle_day' || leaf === 'decimals' ? +val : leaf === 'once' ? val === '1' : FIGURES.includes(leaf) ? normNum(val) : val;
+    // what will be saved is what stands in the box
+    if (e.type === 'change' && FIGURES.includes(leaf)) x.value = at[leaf];
+    else if (e.type === 'change' && leaf === '_abs') x.value = String(at.value).replace('-', '');
     if (leaf === 'measure') { const vol = val === 'volume'; if (vol !== VOLUMES.includes(at.unit)) { at.unit = vol ? 'gb' : 'mbps'; at.direction = vol ? 'total' : 'greater'; } }
     // a tier's end is where the next begins; drawing the form here would take
     // the button away that the click which left the field was meant for

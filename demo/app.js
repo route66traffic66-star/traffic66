@@ -636,6 +636,15 @@ async function api(path, extra = {}, filters = state.f, keep = false) {
   if (j.partial_from) partialFrom = Math.max(partialFrom, j.partial_from);
   return j;
 }
+async function apiCall(method, path, body) {
+  const opts = {method, headers: {}};
+  if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+  const r = await fetch('/api/' + path, opts).catch(() => { const e = new Error(t('err.network')); e.kind = 'network'; throw e; });
+  if (r.status === 401) { showLogin(); throw new Error('login'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.message || failText(r, j)); e.status = r.status; e.code = j.code; e.body = j; throw e; }
+  return j;
+}
 let partialFrom = 0;
 function partialNote(el) {
   el.querySelector('.partial')?.remove();
@@ -4263,7 +4272,6 @@ function licenseeText(L) {
   return t(L.licensee === 'individual' ? 'lic.as_ind' : L.licensee === 'organization' ? 'lic.as_org' : 'lic.as_unknown');
 }
 async function loadStatus() {
-  if (!$('#login').hidden) return;
   try {
     const res = await fetch('/api/status');
     if (res.status === 401) { showLogin(); return; }
@@ -4334,6 +4342,7 @@ function fillSelf() {
 }
 
 function showLogin() {
+  stopTimers();
   if (!$('#login').hidden) return;
   $('#drawer').close();
   $('#freezeReview').close('cancel');
@@ -4396,37 +4405,34 @@ $('#loginForm').addEventListener('submit', async e => {
 });
 // The refresh timers start once, whether the page opened signed in or after
 // signing in (before, signing in left the page without automatic refresh).
-let timers = false;
+let timerIDs = [];
+function stopTimers() {
+  timerIDs.forEach(clearInterval);
+  timerIDs = [];
+}
 function startTimers() {
-  if (timers) return;
-  timers = true;
-  setInterval(loadStatus, 10000);
-  // live flow records: every 5 seconds
-  setInterval(() => {
-    if (!$('#login').hidden || state.v !== 'records' || !state.rl || document.hidden || drawing() || pop.style.display === 'block' || (state.rp || 0) > 0) return;
-    if (document.activeElement?.closest?.('.cols, #recPer')) return;
-    render();
-  }, 5000);
-  // Every live page, on a beat that follows the range. The old rule named
-  // four pages and two ranges, which left the traffic, Top 66, flow paths,
-  // geo and interface pages standing still on a 6-hour or a 24-hour range
-  // until somebody clicked something: the records were arriving and the
-  // numbers were right, and the page was simply old.
-  //
-  // The beat is checked every few seconds and a page is redrawn once what
-  // is on it is older than its range's beat, so changing the range takes
-  // effect at once instead of at the end of a cycle somebody cannot see.
-  setInterval(() => {
-    // not while signed out, or while something is being typed or picked (the names form, filters)
-    if (!$('#login').hidden || document.hidden || drawing() || pop.style.display === 'block' || ['TEXTAREA', 'INPUT', 'SELECT'].includes(document.activeElement?.tagName)) return;
-    if (state.v === 'records' && state.rl) return;  // its own, faster beat
-    if (!LIVE_VIEWS.has(state.v)) return;
-    // nor while devices are being chosen for the allow-list
-    if (state.v === 'sources' && ($('#alwPick:not([hidden])') || $('#alwAddr')?.value || $('[data-allownote-edit]'))) return;
-    const beat = REFRESH_MS[state.r];
-    if (!beat || Date.now() - drawnAt < beat) return;  // a range in the past never moves
-    render();
-  }, 5000);
+  if (timerIDs.length) return;
+  timerIDs = [
+    setInterval(loadStatus, 10000),
+    // live flow records: every 5 seconds
+    setInterval(() => {
+      if (state.v !== 'records' || !state.rl || document.hidden || drawing() || pop.style.display === 'block' || (state.rp || 0) > 0) return;
+      if (document.activeElement?.closest?.('.cols, #recPer')) return;
+      render();
+    }, 5000),
+    // Every live page, on a beat that follows the range.
+    setInterval(() => {
+      // not while something is being typed or picked (the names form, filters)
+      if (document.hidden || drawing() || pop.style.display === 'block' || ['TEXTAREA', 'INPUT', 'SELECT'].includes(document.activeElement?.tagName)) return;
+      if (state.v === 'records' && state.rl) return;  // its own, faster beat
+      if (!LIVE_VIEWS.has(state.v)) return;
+      // nor while devices are being chosen for the allow-list
+      if (state.v === 'sources' && ($('#alwPick:not([hidden])') || $('#alwAddr')?.value || $('[data-allownote-edit]'))) return;
+      const beat = REFRESH_MS[state.r];
+      if (!beat || Date.now() - drawnAt < beat) return;  // a range in the past never moves
+      render();
+    }, 5000),
+  ];
 }
 $('#logout').onclick = async () => { await fetch('/api/logout', {method: 'POST'}); me = null; showLogin(); };
 $('#help').onclick = () => {
@@ -4515,5 +4521,5 @@ function focusableScroll(root) {
 
 init();
 // What limits.js (the traffic limits panel) uses of this file.
-window.T66 = {esc, t, nf, fmtBytes, fmtBps, ipCell, V, status, panel, paywall, writeHash: () => writeHash(false), adm, failText, toast, country, worldMap, state, render: p => render(p), statusChanged: () => loadStatus(), showLogin, get LANG() { return LANG; }, openBilling: (kind, name) => { billObj = {kind, name}; billRange = '7d'; billDrillPending = true; go('billing'); }};
+window.T66 = {esc, t, nf, fmtBytes, fmtBps, ipCell, V, status, panel, paywall, writeHash: () => writeHash(false), adm, failText, toast, country, worldMap, state, render: p => render(p), statusChanged: () => loadStatus(), call: apiCall, get LANG() { return LANG; }, openBilling: (kind, name) => { billObj = {kind, name}; billRange = '7d'; billDrillPending = true; go('billing'); }};
 })();

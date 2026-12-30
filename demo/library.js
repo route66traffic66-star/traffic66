@@ -53,10 +53,7 @@ async function search(box, q) {
 }
 
 window.T66.libraryPage = async (el, tabs) => {
-  const r = await fetch('/api/library').catch(() => { throw new Error(t('err.network')); });
-  if (r.status === 401) { window.T66.showLogin(); throw new Error('login'); }
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(failText(r, d));
+  const d = await window.T66.call('GET', 'library');
   const can = d.editable && adm(), off = d.state === 'cleared';
   const age = d.built ? Math.max(0, Math.floor((Date.now() - Date.parse(d.built)) / 864e5)) : 0;
   const kpi = (lab, n, sub) => `<div class="kpi"><div class="lab">${esc(lab)}</div><div class="n">${n}</div><div class="d muted">${esc(sub)}</div></div>`;

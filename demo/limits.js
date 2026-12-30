@@ -95,17 +95,15 @@ async function watchPanel(box) {
   if (add) add.onclick = async () => {
     const l = line();
     if (!l) { say(false, esc(t('lm.need_target'))); return; }
-    const r0 = await fetch('/api/inventory').catch(() => null);
-    const cur = r0 ? await r0.json().catch(() => null) : null;
-    if (!r0 || !r0.ok || !cur || typeof cur.text !== 'string') {
-      say(false, esc(r0 ? (cur?.message || failText(r0, cur || {})) : t('err.network')));
+    try {
+      const cur = await window.T66.call('GET', 'inventory');
+      if (typeof cur.text !== 'string') throw new Error(t('err.network'));
+      const text = (cur.text ? cur.text.replace(/\s*$/, '\n') : '') + 'watch ' + l + '\n';
+      await window.T66.call('POST', 'inventory', {text, rev: cur.rev});
+    } catch (err) {
+      if (err.message !== 'login') say(false, esc(err.message));
       return;
     }
-    const base = cur.text ? cur.text.replace(/\s*$/, '\n') : '';
-    const text = base + 'watch ' + l + '\n';
-    const r = await fetch('/api/inventory', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text, rev: cur.rev})}).catch(() => null);
-    const j = r ? await r.json().catch(() => ({})) : {};
-    if (!r || !r.ok) { say(false, esc(r ? (j.message || failText(r, j)) : t('err.network'))); return; }
     await watchPanel(box);
     box.querySelector('#wlOut').textContent = t('lm.added');
   };
@@ -197,10 +195,8 @@ async function notifyPanel(box) {
     smtp: g('#ntSmtp').value.trim(), smtp_tls: g('#ntTls').value, smtp_user: g('#ntUser').value.trim(), smtp_pass: g('#ntPass').value,
     from: g('#ntFrom').value.trim(), to: [g('#ntTo').value], webhook: g('#ntHook').value.trim(), webhook_format: g('#ntFmt').value, webhook_secret: g('#ntSec').value});
   const post = async (path, b) => {
-    const r = await fetch('/api/notify' + path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: b ? JSON.stringify(b) : undefined}).catch(() => null);
-    if (!r) return t('err.network');
-    const j = await r.json().catch(() => ({}));
-    return r.ok ? null : (j.message || failText(r, j));
+    try { await window.T66.call('POST', 'notify' + path, b); return null; }
+    catch (err) { return err.message === 'login' ? '' : err.message; }
   };
   const save = async () => {
     const b = body();
@@ -219,11 +215,11 @@ async function notifyPanel(box) {
   // what is tried
   g('#ntTest').onclick = async () => {
     msg(true, '…');
-    let err = await save();
-    if (err) { msg(false, err); return; }  // not saved: what was typed stays
-    err = await post('/test');
+    const saveErr = await save();
+    if (saveErr !== null) { if (saveErr) msg(false, saveErr); return; }
+    const err = await post('/test');
     await notifyPanel(box);
-    if (box.querySelector('#ntMsg')) msg(!err, err || t('sl.test_ok'));
+    if (box.querySelector('#ntMsg') && err !== '') msg(!err, err || t('sl.test_ok'));
   };
 }
 window.T66.notifyPanel = notifyPanel;
@@ -254,10 +250,8 @@ async function reportMailPanel(box) {
   const g = id => box.querySelector(id);
   const msg = (ok, text) => { const m = g('#rpMsg'); m.className = 'slmsg ' + (ok ? 'ok' : 'bad'); m.textContent = text; };
   const post = async (path, b) => {
-    const r = await fetch('/api/report/mail' + path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: b ? JSON.stringify(b) : undefined}).catch(() => null);
-    if (!r) return [t('err.network'), {}];
-    const j = await r.json().catch(() => ({}));
-    return r.ok ? [null, j] : [j.message || failText(r, j), j];
+    try { return [null, await window.T66.call('POST', 'report/mail' + path, b)]; }
+    catch (err) { return [err.message === 'login' ? '' : err.message, {}]; }
   };
   const save = async () => (await post('', {enabled: g('#rpOn').checked, period: g('#rpPeriod').value, hour: +g('#rpHour').value, to: [g('#rpTo').value]}))[0];
   g('#rpSave').onclick = async () => {
@@ -268,11 +262,11 @@ async function reportMailPanel(box) {
   // sends with what is saved: save first, so what is on screen is what is sent
   g('#rpNow').onclick = async () => {
     msg(true, '…');
-    let err = await save(), j = {};
-    if (err) { msg(false, err); return; }  // not saved: what was typed stays
-    [err, j] = await post('/send');
+    const saveErr = await save();
+    if (saveErr !== null) { if (saveErr) msg(false, saveErr); return; }
+    const [err, j] = await post('/send');
     await reportMailPanel(box);
-    if (box.querySelector('#rpMsg')) msg(!err, err || t('rp.sent', {p: j.period || ''}));
+    if (box.querySelector('#rpMsg') && err !== '') msg(!err, err || t('rp.sent', {p: j.period || ''}));
   };
 }
 window.T66.reportMailPanel = reportMailPanel;

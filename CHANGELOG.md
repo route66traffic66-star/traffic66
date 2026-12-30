@@ -3,6 +3,10 @@
 The release notes on GitHub are taken from this file: the section whose
 heading is the version number.
 
+## 2.34.12
+
+- Fix: the 2.34.11 fixes are now structural: CSV exports share one safe writer, billing amounts are normalised by the server, signed-out pages stop their timers, and a failed load can no longer overwrite the inventory.
+
 ## 2.34.11
 
 - Fix: adding a watch after a failed load no longer overwrites the inventory, and unsaved limit edits stay on the page when saving fails.

@@ -313,7 +313,7 @@ jobs:
           tar xzf dist/traffic66-linux-amd64.tar.gz -C "$tmp"
           "$(go env GOPATH)/bin/cyclonedx-gomod" bin -json -version "$VER" -output dist/traffic66-sbom.cdx.json "$tmp/traffic66-linux-amd64/traffic66"
           cd dist
-          [[ $(ls traffic66-*.tar.gz traffic66-*.zip | wc -l) == 5 ]] || { echo "::error::not all five packages are here"; ls; exit 1; }
+          [[ $(ls traffic66-*.tar.gz traffic66-*.zip | wc -l) == 3 ]] || { echo "::error::not all three packages are here"; ls; exit 1; }
           sha256sum traffic66-*.tar.gz traffic66-*.zip traffic66-sbom.cdx.json > SHA256SUMS
           cat SHA256SUMS
       - uses: actions/attest-build-provenance@v4

@@ -642,7 +642,7 @@ async function apiCall(method, path, body) {
   const r = await fetch('/api/' + path, opts).catch(() => { const e = new Error(t('err.network')); e.kind = 'network'; throw e; });
   if (r.status === 401) { showLogin(); throw new Error('login'); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(j.message || failText(r, j)); e.status = r.status; e.code = j.code; e.body = j; throw e; }
+  if (!r.ok) { const e = new Error(j.message || failText(r, j)); e.status = r.status; e.code = j.code; e.raw = j.error || ''; e.body = j; throw e; }
   return j;
 }
 let partialFrom = 0;
@@ -1563,19 +1563,21 @@ async function syslogPanel(el) {
   const body = () => ({enabled: $('#slOn').checked, address: $('#slAddr').value.trim(), network: $('#slNet').value, format: $('#slFmt').value,
     min_sev: +$('#slSev').value, base_url: $('#slBase').value.trim(), ascii: $('#slAscii').checked});
   const post = async (path, b) => {
-    const r = await fetch('/api/syslog' + path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: b ? JSON.stringify(b) : undefined});
-    const j = await r.json().catch(() => ({}));
-    return r.ok ? null : j.code === 'not_registered' ? t('sl.locked') : (failText(r, j));
+    try { await apiCall('POST', 'syslog' + path, b); return null; }
+    catch (err) { return err.message === 'login' ? '' : err.code === 'not_registered' ? t('sl.locked') : err.message; }
   };
   $('#slSave').onclick = async () => {
     const err = await post('', body());
-    if (err) { msg(false, err); return; }
+    if (err !== null) { if (err) msg(false, err); return; }
     await syslogPanel(el); msg(true, t('sl.saved'));
   };
   // a test sends with what is saved: save first, so what is on screen is
   // what is tried
   $('#slTest').onclick = async () => {
-    const err = await post('', body()) || await post('/test');
+    const saveErr = await post('', body());
+    if (saveErr !== null) { if (saveErr) msg(false, saveErr); return; }
+    const err = await post('/test');
+    if (err === '') return;
     await syslogPanel(el);
     msg(!err, err || t('sl.test_ok'));
   };
@@ -1638,19 +1640,18 @@ async function ldapPanel(el) {
       name_attr: q('#ldNameAttr').value.trim(), user_group: q('#ldUserGroup').value.trim(), admin_group: q('#ldAdminGroup').value.trim(),
       timeout: +q('#ldTimeout').value || 5};
   };
-  const why = (r, j) => j.code === 'not_registered' ? t('ld.locked') : j.code === 'bad_ldap_config' && j.message ? j.message : failText(r, j);
+  const why = err => err.code === 'not_registered' ? t('ld.locked') : err.message;
   q('#ldSave').onclick = async () => {
-    const r = await fetch('/api/ldap', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body())});
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) { msg(false, why(r, j)); return; }
+    try { await apiCall('POST', 'ldap', body()); }
+    catch (err) { if (err.message !== 'login') msg(false, why(err)); return; }
     await ldapPanel(el); msg(true, t('acct.saved'));
   };
   q('#ldTest').onclick = async () => {
     const b = Object.assign(body(), {test_user: q('#ldTestUser').value.trim(), test_password: q('#ldTestPw').value});
     msg(true, '…');
-    const r = await fetch('/api/ldap/test', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)});
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) { msg(false, why(r, j)); return; }
+    let j;
+    try { j = await apiCall('POST', 'ldap/test', b); }
+    catch (err) { if (err.message !== 'login') msg(false, why(err)); return; }
     q('#ldSteps').innerHTML = (j.steps || []).map(s => `<li>${status(s.ok ? 'ok' : 'bad', t('ld.step_' + s.step))}${s.detail ? ` <span class="muted">${esc(s.detail)}</span>` : ''}</li>`).join('');
     msg(j.ok, t(j.ok ? 'ld.test_ok' : 'ld.test_bad'));
   };
@@ -2167,7 +2168,7 @@ views.cleanup = async (el) => {
   // Every control here deletes stored data, so there is nothing of this
   // page to show someone who may not.
   if (!adm()) { el.innerHTML = `<div class="panel"><div class="empty">${esc(t('cl.admin_only'))}</div></div>`; return; }
-  const d = await (await fetch('/api/cleanup')).json();
+  const d = await apiCall('GET', 'cleanup');
   const opts = d.options || [];
   const row = o => {
     const what = o.days ? t('cl.days', {n: o.days}) : t('cl.all');
@@ -2192,33 +2193,40 @@ views.cleanup = async (el) => {
     if (!confirm(days ? t('cl.bill_confirm', {n: 13}) : t('cl.bill_confirm_all'))) return;
     if (!days && !confirm(t('cl.confirm_all2'))) return;
     b.disabled = true;
-    const res = await fetch('/api/cleanup/billing', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(days ? {days, confirm: true} : {days: 0, all: true, confirm: true})});
-    const j = await res.json().catch(() => ({}));
     const m = $('#clBillMsg');
-    if (!res.ok) { m.style.color = 'var(--crit)'; m.textContent = failText(res, j); b.disabled = false; return; }
-    m.style.color = 'var(--good)'; m.textContent = t('cl.bill_done', {n: nf(j.rows || 0)});
-    b.disabled = false;
+    try {
+      const j = await apiCall('POST', 'cleanup/billing', days ? {days, confirm: true} : {days: 0, all: true, confirm: true});
+      m.style.color = 'var(--good)'; m.textContent = t('cl.bill_done', {n: nf(j.rows || 0)});
+    } catch (err) {
+      if (err.message !== 'login') { m.style.color = 'var(--crit)'; m.textContent = err.message; }
+    } finally { b.disabled = false; }
   });
   el.querySelectorAll('[data-cl-dev]').forEach(btn => btn.onclick = async () => {
     const x = btn.dataset.clDev;
     if (!confirm(t('cl.dev_confirm', {x: names.has(x) ? `${names.get(x)} (${x})` : x}))) return;
     btn.disabled = true;
-    const res = await fetch('/api/cleanup/exporter', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({exporter: x, confirm: true})});
-    const j = await res.json().catch(() => ({}));
-    if (!res.ok) { const m = $('#clDevMsg'); m.style.color = 'var(--crit)'; m.textContent = j.error || res.statusText; btn.disabled = false; return; }
-    clDone = t('cl.dev_done', {n: nf(j.rows || 0), x});
-    loadStatus(); render();
+    try {
+      const j = await apiCall('POST', 'cleanup/exporter', {exporter: x, confirm: true});
+      clDone = t('cl.dev_done', {n: nf(j.rows || 0), x});
+      loadStatus(); render();
+    } catch (err) {
+      if (err.message !== 'login') { const m = $('#clDevMsg'); m.style.color = 'var(--crit)'; m.textContent = err.raw || err.message; }
+      btn.disabled = false;
+    }
   });
   el.querySelectorAll('[data-cl]').forEach(b => b.onclick = async () => {
     const days = +b.dataset.cl;
     if (!confirm(days ? t('cl.confirm_days', {n: days}) : t('cl.confirm_all'))) return;
     if (!days && !confirm(t('cl.confirm_all2'))) return;
     b.disabled = true;
-    const res = await fetch('/api/cleanup', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(days ? {days, confirm: true} : {days: 0, all: true, confirm: true})});
-    const j = await res.json().catch(() => ({}));
-    if (!res.ok) { const m = $('#clMsg'); m.style.color = 'var(--crit)'; m.textContent = failText(res, j); b.disabled = false; return; }
-    clDone = t('cl.done', {n: nf(j.rows || 0), s: fmtBytes(j.bytes || 0)});
-    loadStatus(); render();
+    try {
+      const j = await apiCall('POST', 'cleanup', days ? {days, confirm: true} : {days: 0, all: true, confirm: true});
+      clDone = t('cl.done', {n: nf(j.rows || 0), s: fmtBytes(j.bytes || 0)});
+      loadStatus(); render();
+    } catch (err) {
+      if (err.message !== 'login') { const m = $('#clMsg'); m.style.color = 'var(--crit)'; m.textContent = err.message; }
+      b.disabled = false;
+    }
   });
   if (clDone) { const m = $('#clMsg'); m.style.color = 'var(--good)'; m.textContent = clDone; clDone = ''; }
 };
@@ -2257,10 +2265,8 @@ async function embedPanel(el) {
       : `<div class="empty">${esc(t('emb.none'))}</div>`}
     <p class="embnote">${esc(t('emb.rate', {n: nf(d.per_minute || 60)}))}</p>`;
   const send = async (method, path, body, say = toast) => {
-    const r = await fetch('/api/embeds' + path, {method, headers: {'Content-Type': 'application/json'}, body: body ? JSON.stringify(body) : undefined});
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) { say(j.code === 'not_registered' ? t('emb.locked') : (failText(r, j))); return null; }
-    return j;
+    try { return await apiCall(method, 'embeds' + path, body); }
+    catch (err) { if (err.message !== 'login') say(err.code === 'not_registered' ? t('emb.locked') : err.message); return null; }
   };
   // the key, shown this once, as the link the platform builds
   const showKey = async key => {
@@ -2846,10 +2852,8 @@ async function roPanel(el) {
       : `<div class="empty">${esc(t('ro.none'))}</div>`}
     <p class="embnote">${esc(t('ro.rate', {n: nf(d.per_minute || 60)}))}</p>`;
   const send = async (method, path, body, say = toast) => {
-    const r = await fetch('/api/readonly' + path, {method, headers: {'Content-Type': 'application/json'}, body: body ? JSON.stringify(body) : undefined});
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) { say(j.code === 'not_registered' ? t('ro.locked') : failText(r, j)); return null; }
-    return j;
+    try { return await apiCall(method, 'readonly' + path, body); }
+    catch (err) { if (err.message !== 'login') say(err.code === 'not_registered' ? t('ro.locked') : err.message); return null; }
   };
   const create = async () => {
     if (await roForm(null, (v, say) => send('POST', '', v, say))) roPanel(el);
@@ -2917,13 +2921,13 @@ views.sandbox = async (el) => {
   el.querySelectorAll('[data-sbgo]').forEach(b => b.onclick = async () => { if (await sbSelect(b.dataset.sbgo)) { state.ds = 'sb'; go('overview'); } });
   el.querySelectorAll('[data-sbdel]').forEach(b => b.onclick = async () => {
     if (!confirm(t('sb.confirm', {f: b.dataset.sbdel}))) return;
-    await fetch('/api/sandbox/files?name=' + encodeURIComponent(b.dataset.sbdel), {method: 'DELETE'});
-    render();
+    try { await apiCall('DELETE', 'sandbox/files?name=' + encodeURIComponent(b.dataset.sbdel)); render(); }
+    catch (err) { if (err.message !== 'login') msg(false, err.message); }
   });
   if ($('#sbAll')) $('#sbAll').onclick = async () => {
     if (!confirm(t('sb.confirm_all'))) return;
-    await fetch('/api/sandbox/files', {method: 'DELETE'});
-    state.ds = ''; render();
+    try { await apiCall('DELETE', 'sandbox/files'); state.ds = ''; render(); }
+    catch (err) { if (err.message !== 'login') msg(false, err.message); }
   };
   $('#sbFile').onchange = async e => {
     const files = [...e.target.files];
@@ -2971,13 +2975,13 @@ views.account = async (el) => {
     </form>`;
   let users = null;
   if (m.admin && !m.fixed && !m.must_change) {
-    const r = await fetch('/api/users');
-    if (r.ok) users = await r.json();
+    try { users = await apiCall('GET', 'users'); }
+    catch (err) { if (err.message === 'login') throw err; }
   }
   let toks = null;
   if (users) {
-    const r = await fetch('/api/tokens');
-    if (r.ok) toks = (await r.json()).tokens || [];
+    try { toks = (await apiCall('GET', 'tokens')).tokens || []; }
+    catch (err) { if (err.message === 'login') throw err; }
   }
   const userRows = users ? users.users.map(u => `<tr><td><b>${esc(u)}</b>${u === users.admin ? ` <span class="tag">${t('acct.admin_tag')}</span>` : ''}</td>
       <td class="nw">${u === users.admin ? '' : `<button class="btn" data-reset="${esc(u)}">${t('acct.reset')}</button> <button class="btn" data-udel="${esc(u)}">${t('acct.delete')}</button>`}</td></tr>
@@ -2999,17 +3003,18 @@ views.account = async (el) => {
     e.preventDefault();
     const old = m.must_change ? (sessionStorage.getItem('t66.old') || 'traffic66') : pf.old.value;
     if (pf.new.value !== pf.again.value) return say('#pwMsg', false, t('acct.err_mismatch'));
-    const r = await fetch('/api/password', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({old, new: pf.new.value})});
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) return say('#pwMsg', false, errText(j.code));
+    try { await apiCall('POST', 'password', {old, new: pf.new.value}); }
+    catch (err) { if (err.message !== 'login') say('#pwMsg', false, errText(err.code || err.message)); return; }
     sessionStorage.removeItem('t66.old');
     toast(t('acct.saved'));
     if (m.must_change) { me.must_change = false; go('overview'); } else render();
   };
   const putUser = async (user, password, reset = false) => {
-    const r = await fetch('/api/users', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({user, password, reset})});
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) { say('#userMsg', false, j.code === 'account_limit' ? t('acct.err_account_limit', {n: nf(j.limit)}) : errText(j.code)); return false; }
+    try { await apiCall('POST', 'users', {user, password, reset}); }
+    catch (err) {
+      if (err.message !== 'login') say('#userMsg', false, err.code === 'account_limit' ? t('acct.err_account_limit', {n: nf(err.body?.limit)}) : errText(err.code || err.message));
+      return false;
+    }
     toast(t('acct.added')); render(); return true;
   };
   const au = $('#addUser');
@@ -3018,22 +3023,22 @@ views.account = async (el) => {
   el.querySelectorAll('[data-resetform]').forEach(f => f.onsubmit = e => { e.preventDefault(); putUser(f.dataset.resetform, f.pw.value, true); });
   el.querySelectorAll('[data-udel]').forEach(b => b.onclick = async () => {
     if (!confirm(t('acct.confirm_del', {u: b.dataset.udel}))) return;
-    const r = await fetch('/api/users?user=' + encodeURIComponent(b.dataset.udel), {method: 'DELETE'});
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) return say('#userMsg', false, errText(j.code));
-    render();
+    try { await apiCall('DELETE', 'users?user=' + encodeURIComponent(b.dataset.udel)); render(); }
+    catch (err) { if (err.message !== 'login') say('#userMsg', false, errText(err.code || err.message)); }
   });
+  const refreshToks = async () => {
+    try { paintToks((await apiCall('GET', 'tokens')).tokens || []); }
+    catch (err) { if (err.message !== 'login') say('#tokMsg', false, err.message); }
+  };
   const paintToks = list => {
     const n = $('#tokList');
     if (!n) return;
     n.innerHTML = list && list.length ? `<table class="accttable">${list.map(x => `<tr><td><b>${esc(x.name)}</b><br><span class="muted" style="font-size:var(--fs-4)">${esc(x.user)} · ${t(x.scope === 'write' ? 'acct.tok_write' : 'acct.tok_read')} · ${esc(t('acct.tok_created'))} ${esc(x.created)}${x.last_used ? ' · ' + esc(t('acct.tok_last')) + ' ' + esc(x.last_used) : ' · ' + esc(t('acct.tok_never'))}</span></td><td class="nw"><button class="btn" data-tokrev="${esc(x.id)}">${t('acct.tok_revoke')}</button></td></tr>`).join('')}</table>` : `<p class="muted" style="margin:0">${t('acct.tok_none')}</p>`;
     n.querySelectorAll('[data-tokrev]').forEach(b => b.onclick = async () => {
-      const r = await fetch('/api/tokens?id=' + encodeURIComponent(b.dataset.tokrev), {method: 'DELETE'});
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) return say('#tokMsg', false, errText(j.code));
+      try { await apiCall('DELETE', 'tokens?id=' + encodeURIComponent(b.dataset.tokrev)); }
+      catch (err) { if (err.message !== 'login') say('#tokMsg', false, errText(err.code || err.message)); return; }
       say('#tokMsg', true, t('acct.tok_revoked'));
-      const r2 = await fetch('/api/tokens');
-      if (r2.ok) paintToks((await r2.json()).tokens || []);
+      await refreshToks();
     });
   };
   const tf = $('#tokForm');
@@ -3041,16 +3046,15 @@ views.account = async (el) => {
     paintToks(toks);
     tf.onsubmit = async e => {
       e.preventDefault();
-      const r = await fetch('/api/tokens', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: $('#tokName').value.trim(), user: $('#tokUser').value, scope: $('#tokScope').value})});
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) return say('#tokMsg', false, errText(j.code));
+      let j;
+      try { j = await apiCall('POST', 'tokens', {name: $('#tokName').value.trim(), user: $('#tokUser').value, scope: $('#tokScope').value}); }
+      catch (err) { if (err.message !== 'login') say('#tokMsg', false, errText(err.code || err.message)); return; }
       say('#tokMsg', true, t('acct.tok_made'));
       $('#tokOnce').innerHTML = `<p style="font-size:var(--fs-5);margin:8px 0 4px">${esc(t('acct.tok_once'))}</p><input readonly value="${esc(j.token)}" size="52" aria-label="${esc(t('acct.tok_once'))}">`;
       const ti = $('#tokOnce input');
       if (ti) ti.onclick = () => ti.select();
       $('#tokName').value = '';
-      const r2 = await fetch('/api/tokens');
-      if (r2.ok) paintToks((await r2.json()).tokens || []);
+      await refreshToks();
     };
   }
 };

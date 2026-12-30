@@ -29,10 +29,12 @@ const sub = (...x) => { const s = x.filter(Boolean).join(' · '); return s ? `<d
 const meter = (share, tone) => `<span class="lgbar"><i class="${tone || ''}" style="width:${Math.min(100, Math.max(1, share * 100))}%"></i></span>`;
 const speedOf = v => { const m = /^([\d.]+)([kmgt]?)$/i.exec(v || ''); return m ? m[1] * ({k: 1e3, m: 1e6, g: 1e9, t: 1e12}[m[2].toLowerCase()] || 1) : 0; };
 const call = async (method, path, body) => {
-  const r = await fetch('/api/' + path, {method, headers: {'Content-Type': 'application/json'}, body: body && JSON.stringify(body)});
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(j.code === 'bad_field' ? badField(j) : j.code === 'in_contract' ? t('lg.contract_sub', {id: (/contract (\S+)/.exec(j.error) || [])[1] || ''}) : failText(r, j)); e.code = j.code; throw e; }
-  return j;
+  try { return await window.T66.call(method, path, body); }
+  catch (err) {
+    if (err.code === 'bad_field') err.message = badField(err.body || {});
+    else if (err.code === 'in_contract') err.message = t('lg.contract_sub', {id: (/contract (\S+)/.exec(err.raw || '') || [])[1] || ''});
+    throw err;
+  }
 };
 const badField = x => t('lg.bad_field', {f: lab(x.field), v: x.value}) + (x.takes ? ` (${x.field === 'status' ? x.takes.split(', ').map(statusName).join(', ') : x.takes})` : '');
 const ifName = r => { const no = '#' + r.key.slice(r.key.lastIndexOf('/') + 1); return r.name && r.name !== no ? r.name : r.auto || no; };

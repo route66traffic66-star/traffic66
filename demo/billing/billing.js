@@ -30,14 +30,11 @@ const BUY = {key: 'buy', api: 'cost/', put: 'cost/suppliers', root: 'cost/', par
 let B = {customers: [], contracts: []};   // the book of the page on show
 
 async function call(method, path, body) {
-  const r = await fetch('/api/' + path, {method, headers: {'Content-Type': 'application/json'}, body: body && JSON.stringify(body)});
-  const j = await r.json().catch(() => null);
-  if (!r.ok) {
-    const e = new Error(j?.code === 'billing_refused' ? j.error : failText(r, j || {}));
-    e.raw = j?.error || '';
-    throw e;
+  try { return await window.T66.call(method, path, body); }
+  catch (err) {
+    if (err.code === 'billing_refused' && err.raw) err.message = err.raw;
+    throw err;
   }
-  return j;
 }
 const get = p => call('GET', p);
 const go = p => { state.bt = p; render(true); window.scrollTo(0, 0); };
@@ -381,7 +378,7 @@ function contractForm(el, m, k0, custId) {
     <form id="bkEdit"><div id="bkForm"></div><div class="afmsg" role="alert"></div><div class="afbtns bksave"><button type="button" class="btn" data-go="${esc(home)}">${esc(main('nm.cancel'))}</button><button class="btn primary" type="submit">${esc(main('src.save'))}</button></div></form>`;
   draw();
   const form = $('#bkEdit', el), msg = s => { $('.afmsg', form).textContent = s; };
-  const REDRAW = /measure$|\.unit$|\.once$/, FIGURES = ['price', 'upto', 'minimum', 'amount', 'percentile'];
+  const REDRAW = /measure$|\.unit$|\.once$/;
   // the form is drawn again with the cursor where it was
   const redraw = x => { const q = x.dataset.f ? `[data-f="${x.dataset.f}"]` : `[data-obj="${x.dataset.obj}"][value="${CSS.escape(x.value)}"]`; draw(); $(q, el)?.focus(); };
   const tierText = (tiers, n, u) => { const q = dnum(tiers[n - 1]?.upto || 0); return n === tiers.length - 1 ? t('b.above', {q: `${q} ${u}`}) : t('b.upto', {q}); };

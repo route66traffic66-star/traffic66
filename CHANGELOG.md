@@ -3,6 +3,10 @@
 The release notes on GitHub are taken from this file: the section whose
 heading is the version number.
 
+## 2.34.13
+
+- Fix: the syslog, directory sign-in, cleanup, platform-link, read-only account, capture-file and account pages now send their requests the same way as the rest of the interface, so a signed-out session or a lost connection is reported the same everywhere instead of each page guessing; the billing, ledger, library and trust pages share that path too, and every CSV export is held to the one safe writer by a test.
+
 ## 2.34.12
 
 - Fix: the 2.34.11 fixes are now structural: CSV exports share one safe writer, billing amounts are normalised by the server, signed-out pages stop their timers, and a failed load can no longer overwrite the inventory.

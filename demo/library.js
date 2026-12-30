@@ -89,11 +89,12 @@ window.T66.libraryPage = async (el, tabs) => {
     if (act === 'clear' && !confirm(t('lib.clear_ask'))) return;
     el.querySelectorAll('[data-lib]').forEach(x => { x.disabled = true; });
     msg.className = 'slmsg'; msg.textContent = act === 'update' ? t('lib.updating') : '';
-    const r = await fetch('/api/library', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action: act})}).catch(() => null);
-    const j = r ? await r.json().catch(() => ({})) : {};
-    if (!r || !r.ok) {
+    let j;
+    try { j = await window.T66.call('POST', 'library', {action: act}); }
+    catch (err) {
+      if (err.message === 'login') return;
       el.querySelectorAll('[data-lib]').forEach(x => { x.disabled = false; });
-      msg.className = 'slmsg bad'; msg.textContent = t('lib.failed', {e: r ? failText(r, j) : t('err.network')});
+      msg.className = 'slmsg bad'; msg.textContent = t('lib.failed', {e: err.message});
       return;
     }
     toast((j.missing || []).length ? t('lib.partly', {x: j.missing.join(', ')}) : t('lib.done'));

@@ -5,12 +5,7 @@
 (() => {
 'use strict';
 const {esc, t, nf, adm, failText, toast, ipCell, panel, statusChanged, render} = window.T66;
-const post = async body => {
-  const r = await fetch('/api/threats/trust', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}).catch(() => null);
-  const j = r ? await r.json().catch(() => ({})) : {};
-  if (!r || !r.ok) throw new Error(r ? failText(r, j) : t('err.network'));
-  return j;
-};
+const post = body => window.T66.call('POST', 'threats/trust', body);
 
 // button is the way to the form, for an administrator; ips is one address or
 // several.

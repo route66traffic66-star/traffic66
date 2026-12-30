@@ -20,7 +20,7 @@ Web 界面和终端界面支持 16 种语言。
 
 ## 快速开始
 
-1. 从这里下载对应系统的压缩包： [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-darwin-arm64.tar.gz`, `traffic66-darwin-amd64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. 从这里下载对应系统的压缩包： [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. 解压后运行程序：
 
 ```
@@ -31,7 +31,7 @@ cd traffic66-linux-amd64
 
 Windows：解压 `traffic66-windows-amd64.zip`，运行 `traffic66.exe`（双击即可）。
 
-macOS：先在该目录运行 `xattr -dr com.apple.quarantine .`。
+
 
 把 `SHA256SUMS` 下载到压缩包所在目录，再核对：`sha256sum -c SHA256SUMS --ignore-missing`；升级、回退和反向代理见[手册](MANUAL.zh.md#12-install-upgrade-reverse-proxy-monitoring)。
 

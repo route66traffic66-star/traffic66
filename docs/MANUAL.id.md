@@ -13,7 +13,7 @@ modul flow di PRTG dan SolarWinds NTA, untuk pemantauan jaringan
 trafik terbesar (top talkers), deteksi DDoS dan pemindaian, serta analisis
 pcap, tanpa Elasticsearch, Kafka, atau database terpisah.
 
-- Satu file executable untuk Windows, Linux, dan macOS; tanpa database yang perlu dipasang, bisa berjalan offline.
+- Satu file executable untuk Windows, Linux; tanpa database yang perlu dipasang, bisa berjalan offline.
 - Data trafik Anda tetap di server Anda sendiri: tanpa telemetri, tidak ada yang dikirim ke kami atau ke cloud mana pun. traffic66 hanya terhubung ke tempat yang Anda atur (resolver DNS Anda, SNMP ke perangkat Anda, server syslog atau LDAP Anda), atau saat Anda mengeklik pembaruan basis data geo.
 - sFlow v5, NetFlow v5/v9, dan IPFIX di port UDP mana pun, atau capture lokal dari sebuah interface.
 - Mencocokkan angkanya dengan counter interface (sFlow atau SNMP) dan menjelaskan penyebab selisihnya.
@@ -48,7 +48,7 @@ pcap, tanpa Elasticsearch, Kafka, atau database terpisah.
 
 ## 1. Mulai cepat
 
-1. Unduh arsip untuk sistem Anda: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-darwin-arm64.tar.gz`, `traffic66-darwin-amd64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. Unduh arsip untuk sistem Anda: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. Ekstrak lalu jalankan programnya:
 
 ```
@@ -59,7 +59,7 @@ cd traffic66-linux-amd64
 
 Windows: ekstrak `traffic66-windows-amd64.zip` lalu jalankan `traffic66.exe`. Jika diklik dua kali, program berjalan di balik ikon di area notifikasi: browser terbuka di antarmuka web, log masuk ke `traffic66.log` di direktori data, dan **Keluar** di menu ikon menghentikannya dengan rapi. Jika dijalankan dari terminal, program berjalan di terminal itu dan Ctrl+C menghentikannya.
 
-macOS: jalankan dulu `xattr -dr com.apple.quarantine .` di folder itu.
+
 
 Lalu:
 

@@ -6,7 +6,7 @@ sFlow, NetFlow, IPFIX 플로 분석을 하나의 프로그램으로 처리합니
 
 ntopng, ElastiFlow, pmacct와 Grafana 조합, 또는 PRTG와 SolarWinds NTA의 플로 모듈을 대신하는 셀프 호스팅 대안입니다. 네트워크 모니터링(network monitoring), 대역폭 모니터링(bandwidth monitoring), 상위 트래픽 사용자(top talkers), DDoS 및 스캔 탐지, pcap 분석에 쓸 수 있으며, Elasticsearch, Kafka나 별도의 데이터베이스가 필요 없습니다.
 
-- Windows, Linux, macOS 모두 실행 파일 하나입니다. 설치할 데이터베이스가 없고, 오프라인에서도 동작합니다.
+- Windows, Linux 모두 실행 파일 하나입니다. 설치할 데이터베이스가 없고, 오프라인에서도 동작합니다.
 - 트래픽 데이터는 자체 서버에만 남습니다. 텔레메트리가 없고 개발자나 어떤 클라우드에도 보내지 않습니다. traffic66은 직접 설정한 곳(DNS 리졸버, SNMP로 읽는 장비, syslog 또는 LDAP 서버)과 지리 데이터베이스 업데이트를 누를 때만 외부에 연결합니다.
 - 어떤 UDP 포트로든 sFlow v5, NetFlow v5/v9, IPFIX를 받으며, 인터페이스에서 로컬 캡처도 할 수 있습니다.
 - 자체 수치를 인터페이스 카운터(sFlow 또는 SNMP)와 대조하고, 차이가 나는 이유를 알려 줍니다.
@@ -41,7 +41,7 @@ ntopng, ElastiFlow, pmacct와 Grafana 조합, 또는 PRTG와 SolarWinds NTA의 �
 
 ## 1. 빠른 시작
 
-1. 시스템에 맞는 압축 파일을 내려받으세요: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-darwin-arm64.tar.gz`, `traffic66-darwin-amd64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. 시스템에 맞는 압축 파일을 내려받으세요: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. 압축을 풀고 프로그램을 실행합니다:
 
 ```
@@ -52,7 +52,7 @@ cd traffic66-linux-amd64
 
 Windows: `traffic66-windows-amd64.zip`의 압축을 풀고 `traffic66.exe`를 실행합니다. 더블 클릭으로 실행하면 알림 영역의 아이콘 뒤에서 동작합니다. 브라우저가 웹 UI를 열고, 로그는 데이터 디렉터리의 `traffic66.log`에 기록되며, 아이콘 메뉴의 **종료**로 깔끔하게 멈춥니다. 터미널에서 실행하면 그 터미널에서 동작하고 Ctrl+C로 멈춥니다.
 
-macOS: 먼저 그 폴더에서 `xattr -dr com.apple.quarantine .` 실행.
+
 
 그다음:
 

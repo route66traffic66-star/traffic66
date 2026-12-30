@@ -12,7 +12,7 @@ oder den Flow-Modulen von PRTG und SolarWinds NTA, für Netzwerküberwachung,
 Bandbreitenüberwachung, Top Talkers, DDoS- und Scan-Erkennung sowie
 pcap-Analyse, ohne Elasticsearch, Kafka oder eine separate Datenbank.
 
-- Eine einzige ausführbare Datei für Windows, Linux und macOS; keine Datenbank zu installieren, funktioniert offline.
+- Eine einzige ausführbare Datei für Windows, Linux; keine Datenbank zu installieren, funktioniert offline.
 - Ihre Verkehrsdaten bleiben auf Ihrem eigenen Server: keine Telemetrie, nichts geht an uns oder an eine Cloud. traffic66 verbindet sich nur dorthin, wo Sie es einrichten (Ihr DNS-Resolver, SNMP zu Ihren Geräten, Ihr Syslog- oder LDAP-Server), oder wenn Sie die Geo-Datenbank aktualisieren lassen.
 - sFlow v5, NetFlow v5/v9 und IPFIX auf jedem UDP-Port oder lokale Erfassung an einer Schnittstelle.
 - Prüft seine Zahlen gegen die Schnittstellenzähler (sFlow oder SNMP) und erklärt, warum sie abweichen.
@@ -47,7 +47,7 @@ pcap-Analyse, ohne Elasticsearch, Kafka oder eine separate Datenbank.
 
 ## 1. Schnellstart
 
-1. Archiv für Ihr System herunterladen: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-darwin-arm64.tar.gz`, `traffic66-darwin-amd64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. Archiv für Ihr System herunterladen: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. Entpacken und das Programm starten:
 
 ```
@@ -58,7 +58,7 @@ cd traffic66-linux-amd64
 
 Windows: `traffic66-windows-amd64.zip` entpacken und `traffic66.exe` starten. Per Doppelklick gestartet, läuft es hinter einem Symbol im Infobereich: Der Browser öffnet die Weboberfläche, das Log geht nach `traffic66.log` im Datenverzeichnis, und **Beenden** im Menü des Symbols stoppt es sauber. Aus einem Terminal gestartet, läuft es in diesem Terminal und Strg+C stoppt es.
 
-macOS: zuerst im Ordner `xattr -dr com.apple.quarantine .` ausführen.
+
 
 Dann:
 

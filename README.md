@@ -25,7 +25,7 @@ Your traffic data stays on your own server: no telemetry, nothing is uploaded an
 Just download and run
 
 ```bash
-# Linux x86_64 (also: linux-arm64, darwin-amd64, darwin-arm64 .tar.gz, windows-amd64.zip)
+# Linux x86_64 (also: linux-arm64 .tar.gz, windows-amd64.zip)
 wget https://github.com/githubflyideas/traffic66/releases/latest/download/traffic66-linux-amd64.tar.gz
 wget https://github.com/githubflyideas/traffic66/releases/latest/download/SHA256SUMS
 sha256sum -c SHA256SUMS --ignore-missing
@@ -157,7 +157,7 @@ Normal use needs no parameters: just run `./traffic66`. The options below are on
 ./traffic66 restore FILE                      # restore a snapshot (add -data DIR only for a custom data directory; -check FILE only checks it)
 ```
 
-macOS: run `xattr -dr com.apple.quarantine .` in the folder first. PowerShell: use `.\traffic66.exe`.
+PowerShell: use `.\traffic66.exe`.
 
 ## FAQ
 

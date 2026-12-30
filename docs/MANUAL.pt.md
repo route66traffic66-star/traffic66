@@ -13,7 +13,7 @@ aos módulos de fluxo do PRTG e do SolarWinds NTA, para monitoramento de rede
 consumidores (top talkers), detecção de DDoS e varreduras e análise de pcap,
 sem Elasticsearch, Kafka nem um banco de dados separado.
 
-- Um único executável para Windows, Linux e macOS; sem banco de dados para instalar, funciona offline.
+- Um único executável para Windows, Linux; sem banco de dados para instalar, funciona offline.
 - Os seus dados de tráfego ficam no seu próprio servidor: sem telemetria, nada é enviado para nós nem para nenhuma nuvem. O traffic66 só se conecta aonde você configurar (o seu resolvedor DNS, SNMP para os seus equipamentos, o seu servidor syslog ou LDAP) ou quando você clica para atualizar o banco de dados geográfico.
 - sFlow v5, NetFlow v5/v9 e IPFIX em qualquer porta UDP, ou captura local a partir de uma interface.
 - Confere os próprios números com os contadores de interface (sFlow ou SNMP) e explica por que diferem.
@@ -48,7 +48,7 @@ sem Elasticsearch, Kafka nem um banco de dados separado.
 
 ## 1. Início rápido
 
-1. Baixe o arquivo do seu sistema: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-darwin-arm64.tar.gz`, `traffic66-darwin-amd64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. Baixe o arquivo do seu sistema: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. Descompacte e execute o programa:
 
 ```
@@ -59,7 +59,7 @@ cd traffic66-linux-amd64
 
 Windows: descompacte `traffic66-windows-amd64.zip` e execute `traffic66.exe`. Com duplo clique, ele roda atrás de um ícone na área de notificação: o navegador abre na interface web, o log vai para `traffic66.log` no diretório de dados, e **Sair** no menu do ícone o encerra de forma limpa. Iniciado de um terminal, roda nesse terminal e Ctrl+C o encerra.
 
-macOS: antes, execute `xattr -dr com.apple.quarantine .` na pasta.
+
 
 Depois:
 

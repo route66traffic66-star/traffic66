@@ -22,7 +22,7 @@ Giao diện web và terminal bằng 16 ngôn ngữ.
 
 ## Bắt đầu nhanh
 
-1. Tải gói cho hệ điều hành của bạn: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-darwin-arm64.tar.gz`, `traffic66-darwin-amd64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. Tải gói cho hệ điều hành của bạn: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. Giải nén rồi chạy chương trình:
 
 ```
@@ -33,7 +33,7 @@ cd traffic66-linux-amd64
 
 Windows: giải nén `traffic66-windows-amd64.zip` rồi chạy `traffic66.exe` (nhấp đúp cũng được).
 
-macOS: trước tiên chạy `xattr -dr com.apple.quarantine .` trong thư mục đó.
+
 
 Tải `SHA256SUMS` vào cùng thư mục với gói rồi kiểm tra: `sha256sum -c SHA256SUMS --ignore-missing`; nâng cấp, quay lại và reverse proxy xem [hướng dẫn](MANUAL.vi.md#12-install-upgrade-reverse-proxy-monitoring).
 

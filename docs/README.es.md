@@ -22,7 +22,7 @@ Interfaz web y de terminal en 16 idiomas.
 
 ## Inicio rápido
 
-1. Descargue el archivo para su sistema: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-darwin-arm64.tar.gz`, `traffic66-darwin-amd64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. Descargue el archivo para su sistema: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. Descomprímalo y ejecute el programa:
 
 ```
@@ -33,7 +33,7 @@ cd traffic66-linux-amd64
 
 Windows: descomprima `traffic66-windows-amd64.zip` y ejecute `traffic66.exe` (basta con doble clic).
 
-macOS: primero ejecute `xattr -dr com.apple.quarantine .` en la carpeta.
+
 
 Descargue `SHA256SUMS` en la misma carpeta que el archivo y compruébelo: `sha256sum -c SHA256SUMS --ignore-missing`; actualizar, volver atrás y proxy inverso, en el [manual](MANUAL.es.md#12-install-upgrade-reverse-proxy-monitoring).
 

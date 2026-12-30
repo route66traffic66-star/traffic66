@@ -14,7 +14,7 @@ módulos de flujos de PRTG y SolarWinds NTA, para monitorización de red
 DDoS y escaneos y análisis de pcap, sin Elasticsearch, Kafka ni una base de
 datos aparte.
 
-- Un solo ejecutable para Windows, Linux y macOS; sin base de datos que instalar, funciona sin conexión.
+- Un solo ejecutable para Windows, Linux; sin base de datos que instalar, funciona sin conexión.
 - Sus datos de tráfico se quedan en su propio servidor: sin telemetría, nada se envía a nosotros ni a ninguna nube. traffic66 solo se conecta adonde usted lo configure (su resolvedor DNS, SNMP a sus equipos, su servidor syslog o LDAP) o cuando pulsa actualizar la base de datos geográfica.
 - sFlow v5, NetFlow v5/v9 e IPFIX en cualquier puerto UDP, o captura local desde una interfaz.
 - Contrasta sus cifras con los contadores de interfaz (sFlow o SNMP) y explica por qué difieren.
@@ -49,7 +49,7 @@ datos aparte.
 
 ## 1. Inicio rápido
 
-1. Descargue el archivo para su sistema: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-darwin-arm64.tar.gz`, `traffic66-darwin-amd64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. Descargue el archivo para su sistema: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. Descomprímalo y ejecute el programa:
 
 ```
@@ -60,7 +60,7 @@ cd traffic66-linux-amd64
 
 Windows: descomprima `traffic66-windows-amd64.zip` y ejecute `traffic66.exe`. Con doble clic, se ejecuta tras un icono del área de notificación: el navegador se abre en la interfaz web, el registro va a `traffic66.log` en el directorio de datos, y **Salir** en el menú del icono lo detiene limpiamente. Iniciado desde una terminal, se ejecuta en esa terminal y Ctrl+C lo detiene.
 
-macOS: primero ejecute `xattr -dr com.apple.quarantine .` en la carpeta.
+
 
 Después:
 

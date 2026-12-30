@@ -13,7 +13,7 @@ Grafana или модулям анализа потоков PRTG и SolarWinds N
 обнаружения DDoS и сканирований и анализа pcap — без Elasticsearch, Kafka и
 отдельной базы данных.
 
-- Один исполняемый файл для Windows, Linux и macOS; не нужно ставить базу данных, работает без доступа в интернет.
+- Один исполняемый файл для Windows, Linux; не нужно ставить базу данных, работает без доступа в интернет.
 - Данные о трафике остаются на вашем сервере: никакой телеметрии, ничего не отправляется ни нам, ни в облако. traffic66 подключается только туда, куда вы его настроили (ваш DNS-резолвер, SNMP к вашим устройствам, ваш сервер syslog или LDAP), или когда вы нажимаете обновление геобазы.
 - sFlow v5, NetFlow v5/v9 и IPFIX на любом UDP-порту или локальный захват с интерфейса.
 - Сверяет свои цифры со счётчиками интерфейсов (sFlow или SNMP) и объясняет, почему они расходятся.
@@ -48,7 +48,7 @@ Grafana или модулям анализа потоков PRTG и SolarWinds N
 
 ## 1. Быстрый старт
 
-1. Скачайте архив для своей системы: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-darwin-arm64.tar.gz`, `traffic66-darwin-amd64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. Скачайте архив для своей системы: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. Распакуйте и запустите программу:
 
 ```
@@ -59,7 +59,7 @@ cd traffic66-linux-amd64
 
 Windows: распакуйте `traffic66-windows-amd64.zip` и запустите `traffic66.exe`. При запуске двойным щелчком программа работает за значком в области уведомлений: браузер открывает веб-интерфейс, журнал пишется в `traffic66.log` в каталоге данных, а **Выход** в меню значка корректно её останавливает. При запуске из терминала она работает в этом терминале, и Ctrl+C её останавливает.
 
-macOS: сначала выполните в папке `xattr -dr com.apple.quarantine .`.
+
 
 Затем:
 

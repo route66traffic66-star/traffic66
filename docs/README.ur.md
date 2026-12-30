@@ -23,7 +23,7 @@ Web UI اور terminal UI 16 زبانوں میں۔
 
 ## فوری آغاز
 
-1. اپنے سسٹم کا آرکائیو ڈاؤن لوڈ کریں: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-darwin-arm64.tar.gz`, `traffic66-darwin-amd64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. اپنے سسٹم کا آرکائیو ڈاؤن لوڈ کریں: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. کھول کر پروگرام چلائیں:
 
 ```
@@ -34,7 +34,7 @@ cd traffic66-linux-amd64
 
 Windows: `traffic66-windows-amd64.zip` کھولیں اور `traffic66.exe` چلائیں (ڈبل کلک بھی کافی ہے)۔
 
-macOS: پہلے اس فولڈر میں `xattr -dr com.apple.quarantine .` چلائیں۔
+
 
 آرکائیو والے فولڈر میں `SHA256SUMS` ڈاؤن لوڈ کر کے جانچیں: `sha256sum -c SHA256SUMS --ignore-missing`؛ اپ گریڈ، واپسی اور ریورس پراکسی کے لیے [دستی](MANUAL.ur.md#12-install-upgrade-reverse-proxy-monitoring) دیکھیں۔
 

@@ -23,7 +23,7 @@
 
 ## بدء سريع
 
-1. نزّل أرشيف نظامك من: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-darwin-arm64.tar.gz`, `traffic66-darwin-amd64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. نزّل أرشيف نظامك من: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. فك الضغط وشغّل البرنامج:
 
 ```
@@ -34,7 +34,7 @@ cd traffic66-linux-amd64
 
 ويندوز: فك ضغط `traffic66-windows-amd64.zip` وشغّل `traffic66.exe` (يكفي النقر المزدوج).
 
-macOS: شغّل أولًا `xattr -dr com.apple.quarantine .` داخل المجلد.
+
 
 نزّل `SHA256SUMS` في المجلد نفسه الذي فيه الأرشيف، ثم تحقق منه: `sha256sum -c SHA256SUMS --ignore-missing`؛ الترقية والرجوع والوكيل العكسي في [الدليل](MANUAL.ar.md#12-install-upgrade-reverse-proxy-monitoring).
 

@@ -6,7 +6,7 @@
 
 可自架的 ntopng、ElastiFlow、pmacct 加 Grafana，或 PRTG 和 SolarWinds NTA 流量分析模組的替代方案，用於網路監控（network monitoring）、頻寬監控（bandwidth monitoring）、流量大戶排行（top talkers）、DDoS 與掃描偵測以及 pcap 分析，無需 Elasticsearch、Kafka 或單獨的資料庫。
 
-- Windows、Linux、macOS 都只有一個執行檔；無需安裝資料庫，可離線使用。
+- Windows、Linux 都只有一個執行檔；無需安裝資料庫，可離線使用。
 - 流量資料只留在你自己的伺服器上：沒有遙測，不向我們或任何雲端服務傳送資料。traffic66 只連線你自己設定的地方（DNS 解析伺服器、用 SNMP 讀取的裝置、syslog 或 LDAP 伺服器），或在你點選更新時下載地理資料庫。
 - 任意 UDP 連接埠均可接收 sFlow v5、NetFlow v5/v9 和 IPFIX，也可在本機網路卡上直接擷取封包。
 - 用介面計數器（sFlow 或 SNMP）驗證自己的統計結果，並說明對不上的原因。
@@ -41,7 +41,7 @@
 
 ## 1. 快速開始
 
-1. 從這裡下載對應系統的壓縮檔： [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-darwin-arm64.tar.gz`, `traffic66-darwin-amd64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. 從這裡下載對應系統的壓縮檔： [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. 解壓縮後執行程式：
 
 ```
@@ -52,7 +52,7 @@ cd traffic66-linux-amd64
 
 Windows：解壓縮 `traffic66-windows-amd64.zip`，執行 `traffic66.exe`。雙擊啟動時，它在通知區域的圖示後面執行：瀏覽器會開啟 Web 介面，日誌寫入資料目錄裡的 `traffic66.log`，圖示選單裡的**結束**會乾淨地停止它。從終端機啟動時，它在該終端機中執行，按 Ctrl+C 停止。
 
-macOS：先在該目錄執行 `xattr -dr com.apple.quarantine .`。
+
 
 然後：
 

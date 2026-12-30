@@ -19,7 +19,7 @@ sFlow, NetFlow, IPFIX 플로 분석을 하나의 프로그램으로 처리합니
 
 ## 빠른 시작
 
-1. 시스템에 맞는 압축 파일을 내려받으세요: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-darwin-arm64.tar.gz`, `traffic66-darwin-amd64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. 시스템에 맞는 압축 파일을 내려받으세요: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. 압축을 풀고 프로그램을 실행합니다:
 
 ```
@@ -30,7 +30,7 @@ cd traffic66-linux-amd64
 
 Windows: `traffic66-windows-amd64.zip` 을 풀고 `traffic66.exe` 실행(더블클릭 가능).
 
-macOS: 먼저 그 폴더에서 `xattr -dr com.apple.quarantine .` 실행.
+
 
 압축 파일과 같은 폴더에 `SHA256SUMS`를 내려받아 확인: `sha256sum -c SHA256SUMS --ignore-missing`. 업그레이드, 되돌리기, 리버스 프록시는 [설명서](MANUAL.ko.md#12-install-upgrade-reverse-proxy-monitoring)를 보세요.
 

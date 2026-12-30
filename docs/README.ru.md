@@ -21,7 +21,7 @@
 
 ## Быстрый старт
 
-1. Скачайте архив для своей системы: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-darwin-arm64.tar.gz`, `traffic66-darwin-amd64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. Скачайте архив для своей системы: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. Распакуйте и запустите программу:
 
 ```
@@ -32,7 +32,7 @@ cd traffic66-linux-amd64
 
 Windows: распакуйте `traffic66-windows-amd64.zip` и запустите `traffic66.exe` (можно двойным щелчком).
 
-macOS: сначала выполните в папке `xattr -dr com.apple.quarantine .`.
+
 
 Скачайте `SHA256SUMS` в ту же папку, что и архив, и проверьте: `sha256sum -c SHA256SUMS --ignore-missing`; обновление, откат и обратный прокси — в [руководстве](MANUAL.ru.md#12-install-upgrade-reverse-proxy-monitoring).
 

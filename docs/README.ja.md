@@ -19,7 +19,7 @@ Web UI とターミナル UI は16言語。
 
 ## クイックスタート
 
-1. お使いのシステム用のアーカイブをダウンロード： [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-darwin-arm64.tar.gz`, `traffic66-darwin-amd64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. お使いのシステム用のアーカイブをダウンロード： [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. 展開してプログラムを実行：
 
 ```
@@ -30,7 +30,7 @@ cd traffic66-linux-amd64
 
 Windows：`traffic66-windows-amd64.zip` を展開し `traffic66.exe` を実行（ダブルクリックで可）。
 
-macOS：先にそのフォルダで `xattr -dr com.apple.quarantine .` を実行。
+
 
 アーカイブと同じフォルダに `SHA256SUMS` をダウンロードして確認：`sha256sum -c SHA256SUMS --ignore-missing`。アップグレード、ロールバック、リバースプロキシは[マニュアル](MANUAL.ja.md#12-install-upgrade-reverse-proxy-monitoring)を参照。
 

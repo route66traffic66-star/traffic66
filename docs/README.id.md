@@ -22,7 +22,7 @@ Antarmuka web dan terminal dalam 16 bahasa.
 
 ## Mulai cepat
 
-1. Unduh arsip untuk sistem Anda: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-darwin-arm64.tar.gz`, `traffic66-darwin-amd64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. Unduh arsip untuk sistem Anda: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. Ekstrak lalu jalankan programnya:
 
 ```
@@ -33,7 +33,7 @@ cd traffic66-linux-amd64
 
 Windows: ekstrak `traffic66-windows-amd64.zip` lalu jalankan `traffic66.exe` (klik dua kali bisa).
 
-macOS: jalankan dulu `xattr -dr com.apple.quarantine .` di folder itu.
+
 
 Unduh `SHA256SUMS` ke folder yang sama dengan arsip, lalu periksa: `sha256sum -c SHA256SUMS --ignore-missing`; pembaruan, kembali ke versi lama dan reverse proxy ada di [manual](MANUAL.id.md#12-install-upgrade-reverse-proxy-monitoring).
 

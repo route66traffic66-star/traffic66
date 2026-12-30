@@ -14,7 +14,7 @@
 (top talkers) واكتشاف DDoS والمسح وتحليل ملفات pcap، دون Elasticsearch أو
 Kafka أو قاعدة بيانات منفصلة.
 
-- ملف تنفيذي واحد لأنظمة Windows وLinux وmacOS؛ لا قاعدة بيانات تحتاج إلى تثبيت، ويعمل دون اتصال بالإنترنت.
+- ملف تنفيذي واحد لأنظمة Windows وLinux؛ لا قاعدة بيانات تحتاج إلى تثبيت، ويعمل دون اتصال بالإنترنت.
 - تبقى بيانات حركة المرور على خادمك أنت: لا قياس عن بُعد، ولا يُرسل شيء إلينا أو إلى أي سحابة. لا يتصل traffic66 إلا بما تضبطه أنت (محلّل DNS لديك، وSNMP إلى أجهزتك، وخادم syslog أو LDAP لديك)، أو عندما تنقر لتحديث قاعدة البيانات الجغرافية.
 - sFlow v5 وNetFlow v5/v9 وIPFIX على أي منفذ UDP، أو التقاط محلي من واجهة.
 - يقارن أرقامه بعدّادات الواجهات (sFlow أو SNMP) ويشرح سبب الاختلاف.
@@ -49,7 +49,7 @@ Kafka أو قاعدة بيانات منفصلة.
 
 ## 1. بدء سريع
 
-1. نزّل أرشيف نظامك من: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-darwin-arm64.tar.gz`, `traffic66-darwin-amd64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. نزّل أرشيف نظامك من: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. فك الضغط وشغّل البرنامج:
 
 ```
@@ -60,7 +60,7 @@ cd traffic66-linux-amd64
 
 Windows: فك ضغط `traffic66-windows-amd64.zip` وشغّل `traffic66.exe`. عند تشغيله بنقرة مزدوجة يعمل خلف أيقونة في منطقة الإشعارات: يفتح المتصفح على واجهة الويب، ويُكتب السجل في `traffic66.log` داخل دليل البيانات، ويوقفه **خروج** في قائمة الأيقونة إيقافًا نظيفًا. وعند تشغيله من طرفية يعمل في تلك الطرفية ويوقفه Ctrl+C.
 
-macOS: شغّل أولًا `xattr -dr com.apple.quarantine .` داخل المجلد.
+
 
 ثم:
 

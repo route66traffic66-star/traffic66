@@ -21,7 +21,7 @@ Web UI ও terminal UI 16টি ভাষায়।
 
 ## দ্রুত শুরু
 
-1. আপনার সিস্টেমের আর্কাইভ ডাউনলোড করুন: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-darwin-arm64.tar.gz`, `traffic66-darwin-amd64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. আপনার সিস্টেমের আর্কাইভ ডাউনলোড করুন: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. খুলে প্রোগ্রামটি চালান:
 
 ```
@@ -32,7 +32,7 @@ cd traffic66-linux-amd64
 
 Windows: `traffic66-windows-amd64.zip` খুলে `traffic66.exe` চালান (ডাবল-ক্লিকেও হয়)।
 
-macOS: আগে ফোল্ডারে `xattr -dr com.apple.quarantine .` চালান।
+
 
 আর্কাইভের একই ফোল্ডারে `SHA256SUMS` ডাউনলোড করে যাচাই করুন: `sha256sum -c SHA256SUMS --ignore-missing`; আপগ্রেড, ফিরে যাওয়া ও রিভার্স প্রক্সির জন্য [ম্যানুয়াল](MANUAL.bn.md#12-install-upgrade-reverse-proxy-monitoring) দেখুন।
 

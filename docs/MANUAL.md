@@ -11,7 +11,7 @@ the flow modules of PRTG and SolarWinds NTA, for network monitoring,
 bandwidth monitoring, top talkers, DDoS and scan detection and pcap
 analysis, without Elasticsearch, Kafka or a separate database.
 
-- One executable for Windows, Linux and macOS; no database to install, works offline.
+- One executable for Windows, Linux; no database to install, works offline.
 - Your traffic data stays on your own server: no telemetry, nothing is sent to us or to any cloud. traffic66 connects out only where you set it up (your DNS resolver, SNMP to your devices, your syslog or LDAP server) or when you click to update the geo database.
 - sFlow v5, NetFlow v5/v9 and IPFIX on any UDP port, or local capture from an interface.
 - Checks its numbers against interface counters (sFlow or SNMP) and says why they differ.
@@ -40,7 +40,7 @@ analysis, without Elasticsearch, Kafka or a separate database.
 
 ## 1. Quick start
 
-1. Download the archive for your system from [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-darwin-arm64.tar.gz`, `traffic66-darwin-amd64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. Download the archive for your system from [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. Unzip it and run the program:
 
 ```
@@ -51,7 +51,7 @@ cd traffic66-linux-amd64
 
 Windows: unzip `traffic66-windows-amd64.zip` and run `traffic66.exe`. Double-clicked, it runs behind an icon in the notification area: the browser opens on the web UI, the log goes to `traffic66.log` in the data directory, and **Exit** in the icon's menu stops it cleanly. Started from a terminal, it runs in that terminal and Ctrl+C stops it.
 
-macOS: first run `xattr -dr com.apple.quarantine .` in the folder.
+
 
 Then:
 

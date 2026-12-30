@@ -19,7 +19,7 @@ Web 介面和終端介面支援 16 種語言。
 
 ## 快速開始
 
-1. 從這裡下載對應系統的壓縮檔： [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-darwin-arm64.tar.gz`, `traffic66-darwin-amd64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. 從這裡下載對應系統的壓縮檔： [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. 解壓後執行程式：
 
 ```
@@ -30,7 +30,7 @@ cd traffic66-linux-amd64
 
 Windows：解壓 `traffic66-windows-amd64.zip`，執行 `traffic66.exe`（按兩下即可）。
 
-macOS：先在該目錄執行 `xattr -dr com.apple.quarantine .`。
+
 
 把 `SHA256SUMS` 下載到壓縮檔所在目錄，再核對：`sha256sum -c SHA256SUMS --ignore-missing`；升級、回退與反向代理見[手冊](MANUAL.zh-tw.md#12-install-upgrade-reverse-proxy-monitoring)。
 

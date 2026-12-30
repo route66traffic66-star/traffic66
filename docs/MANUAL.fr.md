@@ -14,7 +14,7 @@ aux modules de flux de PRTG et SolarWinds NTA, pour la supervision réseau
 détection de DDoS et de scans et l'analyse de pcap, sans Elasticsearch,
 Kafka ni base de données séparée.
 
-- Un seul exécutable pour Windows, Linux et macOS ; pas de base de données à installer, fonctionne hors ligne.
+- Un seul exécutable pour Windows, Linux ; pas de base de données à installer, fonctionne hors ligne.
 - Vos données de trafic restent sur votre propre serveur : aucune télémétrie, rien n’est envoyé à nous ni à un cloud. traffic66 ne se connecte qu’aux destinations que vous configurez (votre résolveur DNS, SNMP vers vos équipements, votre serveur syslog ou LDAP) ou lorsque vous demandez la mise à jour de la base géographique.
 - sFlow v5, NetFlow v5/v9 et IPFIX sur n'importe quel port UDP, ou capture locale sur une interface.
 - Vérifie ses chiffres par rapport aux compteurs d'interface (sFlow ou SNMP) et explique pourquoi ils diffèrent.
@@ -49,7 +49,7 @@ Kafka ni base de données séparée.
 
 ## 1. Démarrage rapide
 
-1. Téléchargez l'archive de votre système : [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-darwin-arm64.tar.gz`, `traffic66-darwin-amd64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. Téléchargez l'archive de votre système : [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. Décompressez-la et lancez le programme :
 
 ```
@@ -60,7 +60,7 @@ cd traffic66-linux-amd64
 
 Windows : décompressez `traffic66-windows-amd64.zip` et lancez `traffic66.exe`. Lancé par double-clic, il tourne derrière une icône de la zone de notification : le navigateur s'ouvre sur l'interface web, le journal va dans `traffic66.log` dans le répertoire de données, et **Quitter** dans le menu de l'icône l'arrête proprement. Lancé depuis un terminal, il tourne dans ce terminal et Ctrl+C l'arrête.
 
-macOS : lancez d'abord `xattr -dr com.apple.quarantine .` dans le dossier.
+
 
 Ensuite :
 

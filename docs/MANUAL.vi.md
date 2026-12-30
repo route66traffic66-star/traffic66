@@ -13,7 +13,7 @@ mạng (network monitoring), giám sát băng thông (bandwidth monitoring), tì
 top talkers, phát hiện DDoS và quét mạng, phân tích pcap, mà không cần
 Elasticsearch, Kafka hay một cơ sở dữ liệu riêng.
 
-- Một file thực thi duy nhất cho Windows, Linux và macOS; không phải cài cơ sở dữ liệu, chạy được khi không có Internet.
+- Một file thực thi duy nhất cho Windows, Linux; không phải cài cơ sở dữ liệu, chạy được khi không có Internet.
 - Dữ liệu lưu lượng nằm trên chính máy chủ của bạn: không có telemetry, không gửi gì cho chúng tôi hay bất kỳ dịch vụ đám mây nào. traffic66 chỉ kết nối tới những nơi bạn cấu hình (máy chủ DNS, SNMP tới thiết bị của bạn, máy chủ syslog hoặc LDAP) hoặc khi bạn bấm cập nhật cơ sở dữ liệu địa lý.
 - sFlow v5, NetFlow v5/v9 và IPFIX trên bất kỳ cổng UDP nào, hoặc bắt gói tin trực tiếp trên một giao diện.
 - Đối chiếu số liệu với bộ đếm giao diện (sFlow hoặc SNMP) và giải thích vì sao chúng chênh lệch.
@@ -48,7 +48,7 @@ Elasticsearch, Kafka hay một cơ sở dữ liệu riêng.
 
 ## 1. Bắt đầu nhanh
 
-1. Tải gói cho hệ điều hành của bạn: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-darwin-arm64.tar.gz`, `traffic66-darwin-amd64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. Tải gói cho hệ điều hành của bạn: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. Giải nén rồi chạy chương trình:
 
 ```
@@ -59,7 +59,7 @@ cd traffic66-linux-amd64
 
 Windows: giải nén `traffic66-windows-amd64.zip` rồi chạy `traffic66.exe`. Khi nhấp đúp, chương trình chạy sau một biểu tượng ở vùng thông báo: trình duyệt mở giao diện web, nhật ký ghi vào `traffic66.log` trong thư mục dữ liệu, và **Thoát** trong menu của biểu tượng sẽ dừng nó gọn gàng. Khi chạy từ terminal, chương trình chạy trong terminal đó và Ctrl+C sẽ dừng nó.
 
-macOS: trước tiên chạy `xattr -dr com.apple.quarantine .` trong thư mục đó.
+
 
 Sau đó:
 

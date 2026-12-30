@@ -12,7 +12,7 @@ bandwidth মনিটরিং (bandwidth monitoring), সবচেয়ে �
 (top talkers), DDoS ও scan শনাক্তকরণ এবং pcap বিশ্লেষণের জন্য,
 Elasticsearch, Kafka বা আলাদা database ছাড়াই।
 
-- Windows, Linux ও macOS-এর জন্য একটিই executable; কোনো database ইনস্টল করতে হয় না, offline-এও চলে।
+- Windows, Linux-এর জন্য একটিই executable; কোনো database ইনস্টল করতে হয় না, offline-এও চলে।
 - আপনার ট্রাফিক ডেটা আপনার নিজের সার্ভারেই থাকে: কোনো টেলিমেট্রি নেই, আমাদের বা কোনো ক্লাউডে কিছু পাঠানো হয় না। traffic66 শুধু সেখানেই সংযোগ করে যেখানে আপনি সেট করেন (আপনার DNS রিজলভার, আপনার যন্ত্রে SNMP, আপনার syslog বা LDAP সার্ভার), অথবা যখন আপনি ভূ-ডেটাবেস হালনাগাদ করতে ক্লিক করেন।
 - যেকোনো UDP port-এ sFlow v5, NetFlow v5/v9 ও IPFIX, অথবা কোনো interface থেকে local capture।
 - নিজের সংখ্যাগুলো interface counter (sFlow বা SNMP)-এর সাথে মিলিয়ে দেখে এবং পার্থক্য থাকলে কেন তা জানায়।
@@ -47,7 +47,7 @@ Elasticsearch, Kafka বা আলাদা database ছাড়াই।
 
 ## 1. দ্রুত শুরু
 
-1. আপনার সিস্টেমের আর্কাইভ ডাউনলোড করুন: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-darwin-arm64.tar.gz`, `traffic66-darwin-amd64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. আপনার সিস্টেমের আর্কাইভ ডাউনলোড করুন: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. খুলে প্রোগ্রামটি চালান:
 
 ```
@@ -58,7 +58,7 @@ cd traffic66-linux-amd64
 
 Windows: `traffic66-windows-amd64.zip` আনজিপ করে `traffic66.exe` চালান। ডাবল-ক্লিক করলে এটি নোটিফিকেশন এলাকার একটি আইকনের পেছনে চলে: ব্রাউজার ওয়েব UI খোলে, লগ ডেটা ডিরেক্টরির `traffic66.log`-এ যায়, আর আইকনের মেনুর **প্রস্থান** একে পরিচ্ছন্নভাবে থামায়। টার্মিনাল থেকে চালালে এটি সেই টার্মিনালেই চলে এবং Ctrl+C একে থামায়।
 
-macOS: আগে ফোল্ডারে `xattr -dr com.apple.quarantine .` চালান।
+
 
 তারপর:
 

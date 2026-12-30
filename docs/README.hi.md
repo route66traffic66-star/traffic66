@@ -21,7 +21,7 @@ Web UI और terminal UI 16 भाषाओं में।
 
 ## क्विक स्टार्ट
 
-1. अपने सिस्टम का आर्काइव डाउनलोड करें: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-darwin-arm64.tar.gz`, `traffic66-darwin-amd64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. अपने सिस्टम का आर्काइव डाउनलोड करें: [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. खोलें और प्रोग्राम चलाएँ:
 
 ```
@@ -32,7 +32,7 @@ cd traffic66-linux-amd64
 
 Windows: `traffic66-windows-amd64.zip` खोलें और `traffic66.exe` चलाएँ (डबल-क्लिक भी चलेगा)।
 
-macOS: पहले उस फ़ोल्डर में `xattr -dr com.apple.quarantine .` चलाएँ।
+
 
 आर्काइव वाले फ़ोल्डर में `SHA256SUMS` डाउनलोड करके जाँच करें: `sha256sum -c SHA256SUMS --ignore-missing`; अपग्रेड, वापसी और रिवर्स प्रॉक्सी के लिए [मैनुअल](MANUAL.hi.md#12-install-upgrade-reverse-proxy-monitoring) देखें।
 

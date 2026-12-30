@@ -6,7 +6,7 @@ sFlow・NetFlow・IPFIX のフロー分析を 1 つのプログラムで行い�
 
 ntopng、ElastiFlow、pmacct と Grafana の組み合わせ、あるいは PRTG や SolarWinds NTA のフローモジュールに代わる、セルフホスト型の選択肢です。ネットワーク監視（network monitoring）、帯域監視（bandwidth monitoring）、トップトーカー（top talkers）、DDoS・スキャン検知、pcap 分析に使え、Elasticsearch、Kafka、別途のデータベースは不要です。
 
-- Windows・Linux・macOS それぞれ実行ファイル 1 つ。データベースのインストールは不要で、オフラインで動作します。
+- Windows・Linux それぞれ実行ファイル 1 つ。データベースのインストールは不要で、オフラインで動作します。
 - トラフィックデータは自社のサーバーから出ません。テレメトリはなく、開発元やクラウドへは何も送りません。traffic66 が外部に接続するのは、設定した接続先（DNS リゾルバー、SNMP で読む機器、syslog や LDAP サーバー）と、地理データベースの更新をクリックしたときだけです。
 - sFlow v5、NetFlow v5/v9、IPFIX を任意の UDP ポートで受信。インターフェースでのローカルキャプチャにも対応。
 - 自身の数値をインターフェースカウンター（sFlow または SNMP）と照合し、ずれの理由を示します。
@@ -41,7 +41,7 @@ ntopng、ElastiFlow、pmacct と Grafana の組み合わせ、あるいは PRTG 
 
 ## 1. クイックスタート
 
-1. お使いのシステム用のアーカイブをダウンロード： [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-darwin-arm64.tar.gz`, `traffic66-darwin-amd64.tar.gz`, `traffic66-windows-amd64.zip`.
+1. お使いのシステム用のアーカイブをダウンロード： [Releases](https://github.com/githubflyideas/traffic66/releases/latest): `traffic66-linux-amd64.tar.gz`, `traffic66-linux-arm64.tar.gz`, `traffic66-windows-amd64.zip`.
 2. 展開してプログラムを実行：
 
 ```
@@ -52,7 +52,7 @@ cd traffic66-linux-amd64
 
 Windows：`traffic66-windows-amd64.zip` を展開し `traffic66.exe` を実行します。ダブルクリックで起動すると通知領域のアイコンの裏で動き、ブラウザーが Web UI を開き、ログはデータディレクトリの `traffic66.log` に書かれ、アイコンのメニューの **終了** できれいに止まります。ターミナルから起動するとそのターミナルで動き、Ctrl+C で止まります。
 
-macOS：先にそのフォルダで `xattr -dr com.apple.quarantine .` を実行。
+
 
 その後：
 

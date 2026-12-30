@@ -95,12 +95,17 @@ async function watchPanel(box) {
   if (add) add.onclick = async () => {
     const l = line();
     if (!l) { say(false, esc(t('lm.need_target'))); return; }
-    const cur = await fetch('/api/inventory').then(r => r.json()).catch(() => null);
-    if (!cur) return;
-    const text = (cur.text || '').replace(/\s*$/, '\n') + 'watch ' + l + '\n';
-    const r = await fetch('/api/inventory', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text, rev: cur.rev})});
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) { say(false, esc(j.message || failText(r, j))); return; }
+    const r0 = await fetch('/api/inventory').catch(() => null);
+    const cur = r0 ? await r0.json().catch(() => null) : null;
+    if (!r0 || !r0.ok || !cur || typeof cur.text !== 'string') {
+      say(false, esc(r0 ? (cur?.message || failText(r0, cur || {})) : t('err.network')));
+      return;
+    }
+    const base = cur.text ? cur.text.replace(/\s*$/, '\n') : '';
+    const text = base + 'watch ' + l + '\n';
+    const r = await fetch('/api/inventory', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text, rev: cur.rev})}).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    if (!r || !r.ok) { say(false, esc(r ? (j.message || failText(r, j)) : t('err.network'))); return; }
     await watchPanel(box);
     box.querySelector('#wlOut').textContent = t('lm.added');
   };
@@ -192,7 +197,8 @@ async function notifyPanel(box) {
     smtp: g('#ntSmtp').value.trim(), smtp_tls: g('#ntTls').value, smtp_user: g('#ntUser').value.trim(), smtp_pass: g('#ntPass').value,
     from: g('#ntFrom').value.trim(), to: [g('#ntTo').value], webhook: g('#ntHook').value.trim(), webhook_format: g('#ntFmt').value, webhook_secret: g('#ntSec').value});
   const post = async (path, b) => {
-    const r = await fetch('/api/notify' + path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: b ? JSON.stringify(b) : undefined});
+    const r = await fetch('/api/notify' + path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: b ? JSON.stringify(b) : undefined}).catch(() => null);
+    if (!r) return t('err.network');
     const j = await r.json().catch(() => ({}));
     return r.ok ? null : (j.message || failText(r, j));
   };
@@ -248,7 +254,8 @@ async function reportMailPanel(box) {
   const g = id => box.querySelector(id);
   const msg = (ok, text) => { const m = g('#rpMsg'); m.className = 'slmsg ' + (ok ? 'ok' : 'bad'); m.textContent = text; };
   const post = async (path, b) => {
-    const r = await fetch('/api/report/mail' + path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: b ? JSON.stringify(b) : undefined});
+    const r = await fetch('/api/report/mail' + path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: b ? JSON.stringify(b) : undefined}).catch(() => null);
+    if (!r) return [t('err.network'), {}];
     const j = await r.json().catch(() => ({}));
     return r.ok ? [null, j] : [j.message || failText(r, j), j];
   };

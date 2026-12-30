@@ -3,6 +3,11 @@
 The release notes on GitHub are taken from this file: the section whose
 heading is the version number.
 
+## 2.34.11
+
+- Fix: adding a watch after a failed load no longer overwrites the inventory, and unsaved limit edits stay on the page when saving fails.
+- Fix: exported billing CSV escapes formula-like values, grouped billing amounts with a misplaced separator are rejected, and signed-out pages stop refreshing in the background.
+
 ## 2.34.10
 
 - macOS is no longer supported: releases now ship Linux (amd64, arm64) and Windows (amd64) only, and the macOS test run is gone.

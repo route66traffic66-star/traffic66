@@ -75,10 +75,11 @@ function normNum(v) {
   if (s[0] === '-') { neg = '-'; s = s.slice(1); }
   const hc = s.includes(','), hd = s.includes('.');
   if (hc && hd) {
-    if (s.lastIndexOf(',') > s.lastIndexOf('.')) {
-      if (s.indexOf(',') === s.lastIndexOf(',')) s = s.replace(/\./g, '').replace(',', '.');
-    } else if (s.indexOf('.') === s.lastIndexOf('.')) {
-      s = s.replace(/,/g, '');
+    const lc = s.lastIndexOf(','), ld = s.lastIndexOf('.');
+    if (lc > ld) {
+      if (s.indexOf(',') === lc && /^\d{1,3}(\.\d{3})+$/.test(s.slice(0, lc))) s = s.slice(0, lc).replace(/\./g, '') + '.' + s.slice(lc + 1);
+    } else if (s.indexOf('.') === ld && /^\d{1,3}(,\d{3})+$/.test(s.slice(0, ld))) {
+      s = s.slice(0, ld).replace(/,/g, '') + s.slice(ld);
     }
   } else if (hc) {
     if (s.indexOf(',') !== s.lastIndexOf(',')) {

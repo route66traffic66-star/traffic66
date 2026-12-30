@@ -4403,7 +4403,7 @@ function startTimers() {
   setInterval(loadStatus, 10000);
   // live flow records: every 5 seconds
   setInterval(() => {
-    if (state.v !== 'records' || !state.rl || document.hidden || drawing() || pop.style.display === 'block' || (state.rp || 0) > 0) return;
+    if (!$('#login').hidden || state.v !== 'records' || !state.rl || document.hidden || drawing() || pop.style.display === 'block' || (state.rp || 0) > 0) return;
     if (document.activeElement?.closest?.('.cols, #recPer')) return;
     render();
   }, 5000);
@@ -4417,8 +4417,8 @@ function startTimers() {
   // is on it is older than its range's beat, so changing the range takes
   // effect at once instead of at the end of a cycle somebody cannot see.
   setInterval(() => {
-    // not while something is being typed or picked (the names form, filters)
-    if (document.hidden || drawing() || pop.style.display === 'block' || ['TEXTAREA', 'INPUT', 'SELECT'].includes(document.activeElement?.tagName)) return;
+    // not while signed out, or while something is being typed or picked (the names form, filters)
+    if (!$('#login').hidden || document.hidden || drawing() || pop.style.display === 'block' || ['TEXTAREA', 'INPUT', 'SELECT'].includes(document.activeElement?.tagName)) return;
     if (state.v === 'records' && state.rl) return;  // its own, faster beat
     if (!LIVE_VIEWS.has(state.v)) return;
     // nor while devices are being chosen for the allow-list
@@ -4515,5 +4515,5 @@ function focusableScroll(root) {
 
 init();
 // What limits.js (the traffic limits panel) uses of this file.
-window.T66 = {esc, t, nf, fmtBytes, fmtBps, ipCell, V, status, panel, paywall, writeHash: () => writeHash(false), adm, failText, toast, country, worldMap, state, render: p => render(p), statusChanged: () => loadStatus(), get LANG() { return LANG; }, openBilling: (kind, name) => { billObj = {kind, name}; billRange = '7d'; billDrillPending = true; go('billing'); }};
+window.T66 = {esc, t, nf, fmtBytes, fmtBps, ipCell, V, status, panel, paywall, writeHash: () => writeHash(false), adm, failText, toast, country, worldMap, state, render: p => render(p), statusChanged: () => loadStatus(), showLogin, get LANG() { return LANG; }, openBilling: (kind, name) => { billObj = {kind, name}; billRange = '7d'; billDrillPending = true; go('billing'); }};
 })();

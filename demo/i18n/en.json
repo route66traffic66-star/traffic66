@@ -814,7 +814,7 @@
 "lic.ed_mark": "“traffic66 UNREGISTERED” mark",
 "lic.ed_clean": "clean",
 "lic.ed_eval": "– (evaluation only, under 32 days)",
-"lic.ed_buy": "Subscription or perpetual licence. To buy, send the installation number shown at the foot of every page to {mail}.",
+"lic.ed_buy": "Subscription licence. To buy, send the installation number shown at the foot of every page to {mail}.",
 "lic.err.unavailable": "This installation cannot take a licence.",
 "lic.err.unreadable": "This is not a licence file. Paste the whole license.json, from { to }.",
 "lic.err.unsigned": "This licence has no signature. Use the license.json you were sent, unchanged.",

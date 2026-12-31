@@ -25,6 +25,9 @@
     if (v && typeof v === 'object') { const o = {}; for (const x in v) o[x] = moved(v[x], x); return o; }
     return v;
   };
+  // Billing and cost answers are books: months, cycles and invoice dates. They
+  // stay as recorded, or a month would begin and end on the wrong days.
+  const books = /^\/api\/(billing|cost)(\/|$)/;
   const params = (u) => [...u.searchParams].filter(([k]) => !['tz', 'zone', 'from', 'to', '_'].includes(k));
   const keyOf = (u, ps) => u.pathname.slice(u.pathname.indexOf('/api/')) + (ps.length ? '?' + ps.sort().map(([k, v]) => k + '=' + v).join('&') : '');
   // the recorded answer for a request: the same one, else the same at 24 hours, else any for that path
@@ -52,7 +55,7 @@
       const hit = lookup(u);
       if (hit === undefined) return json(404, { code: 'not_found', message: 'not in the demo' });
       if (hit && hit.__text !== undefined) return new Response(hit.__text, { status: 200, headers: { 'Content-Type': 'text/markdown; charset=utf-8' } });
-      return json(200, moved(hit));
+      return json(200, books.test(path) ? hit : moved(hit));
     }
     if (path === '/api/login' || path === '/api/logout') return json(200, {});
     if (path === '/api/resolve') return json(200, {});
@@ -62,7 +65,7 @@
   addEventListener('DOMContentLoaded', () => {
     const b = document.createElement('div');
     b.className = 'demo-ribbon';
-    const dl = 'https://github.com/githubflyideas/traffic66/releases/latest', gh = 'https://github.com/githubflyideas/traffic66';
+    const dl = 'https://github.com/route66traffic66-star/traffic66/releases/latest', gh = 'https://github.com/route66traffic66-star/traffic66';
     const say = () => {
       b.innerHTML = zh()
         ? `这是 traffic66 的在线演示（只读，模拟网络的示例数据）。 <a href="${dl}">下载安装</a> · <a href="${gh}">GitHub</a>`

@@ -814,7 +814,7 @@
 "lic.ed_mark": "'traffic66 미등록판' 워터마크",
 "lic.ed_clean": "워터마크 없음",
 "lic.ed_eval": "– (평가만, 32일 미만)",
-"lic.ed_buy": "구독형과 영구 라이선스가 있습니다. 구매하려면 모든 페이지 하단에 표시되는 설치 번호를 {mail}으로 보내 주세요.",
+"lic.ed_buy": "라이선스는 구독형입니다. 구매하려면 모든 페이지 하단에 표시되는 설치 번호를 {mail}으로 보내 주세요.",
 "lic.err.unavailable": "이 설치에는 라이선스를 설치할 수 없습니다.",
 "lic.err.unreadable": "라이선스 파일이 아닙니다. license.json 전체를 {부터 }까지 붙여 넣으세요.",
 "lic.err.unsigned": "이 라이선스에는 서명이 없습니다. 받은 license.json을 수정하지 말고 사용하세요.",

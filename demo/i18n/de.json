@@ -814,7 +814,7 @@
 "lic.ed_mark": "Zeichen „traffic66 NICHT REGISTRIERT“",
 "lic.ed_clean": "ohne Zeichen",
 "lic.ed_eval": "– (nur Evaluierung, unter 32 Tagen)",
-"lic.ed_buy": "Abonnement oder unbefristete Lizenz. Zum Kauf senden Sie die Installationsnummer aus der Fußzeile jeder Seite an {mail}.",
+"lic.ed_buy": "Lizenz im Abonnement. Zum Kauf senden Sie die Installationsnummer aus der Fußzeile jeder Seite an {mail}.",
 "lic.err.unavailable": "Diese Installation kann keine Lizenz aufnehmen.",
 "lic.err.unreadable": "Das ist keine Lizenzdatei. Fügen Sie die ganze license.json ein, von { bis }.",
 "lic.err.unsigned": "Diese Lizenz hat keine Signatur. Verwenden Sie die erhaltene license.json unverändert.",

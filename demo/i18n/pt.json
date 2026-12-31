@@ -814,7 +814,7 @@
 "lic.ed_mark": "marca “traffic66 NÃO REGISTRADO”",
 "lic.ed_clean": "sem marca",
 "lic.ed_eval": "– (apenas avaliação, menos de 32 dias)",
-"lic.ed_buy": "Licença por assinatura ou perpétua. Para comprar, envie o número de instalação exibido no rodapé de cada página para {mail}.",
+"lic.ed_buy": "Licença por assinatura. Para comprar, envie o número de instalação exibido no rodapé de cada página para {mail}.",
 "lic.err.unavailable": "Esta instalação não pode receber uma licença.",
 "lic.err.unreadable": "Não é um arquivo de licença. Cole o license.json inteiro, de { a }.",
 "lic.err.unsigned": "Esta licença não tem assinatura. Use o license.json recebido, sem alterações.",

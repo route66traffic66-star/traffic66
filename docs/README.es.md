@@ -210,4 +210,4 @@ En la interfaz web: **Ayuda** en el menú. En GitHub: [MANUAL.es.md](MANUAL.es.m
 | Marca blanca (su propio nombre de producto) | – | – | – | ✓ |
 | Precio | gratis | consultar | consultar | consultar |
 
-Licencia por suscripción o perpetua. Para comprar, envíe el número de instalación que aparece al pie de cada página a route66traffic66@gmail.com.
+Licencia por suscripción. Para comprar, envíe el número de instalación que aparece al pie de cada página a route66traffic66@gmail.com.

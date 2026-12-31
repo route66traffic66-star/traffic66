@@ -814,7 +814,7 @@
 "lic.ed_mark": "dấu \"traffic66 CHƯA ĐĂNG KÝ\"",
 "lic.ed_clean": "không có dấu",
 "lic.ed_eval": "– (chỉ đánh giá, dưới 32 ngày)",
-"lic.ed_buy": "Giấy phép thuê bao hoặc vĩnh viễn. Để mua, hãy gửi số cài đặt hiển thị ở cuối mỗi trang tới {mail}.",
+"lic.ed_buy": "Giấy phép thuê bao. Để mua, hãy gửi số cài đặt hiển thị ở cuối mỗi trang tới {mail}.",
 "lic.err.unavailable": "Bản cài đặt này không thể nhận giấy phép.",
 "lic.err.unreadable": "Đây không phải tệp giấy phép. Hãy dán toàn bộ license.json, từ { đến }.",
 "lic.err.unsigned": "Giấy phép này không có chữ ký. Hãy dùng đúng tệp license.json đã nhận, không chỉnh sửa.",

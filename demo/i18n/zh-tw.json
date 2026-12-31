@@ -814,7 +814,7 @@
 "lic.ed_mark": "「traffic66 未註冊版」浮水印",
 "lic.ed_clean": "無浮水印",
 "lic.ed_eval": "– (僅限評估，少於 32 天)",
-"lic.ed_buy": "提供訂閱與買斷兩種授權。購買請把每個頁面底部顯示的安裝編號寄到 {mail}。",
+"lic.ed_buy": "授權以訂閱方式提供。購買請把每個頁面底部顯示的安裝編號寄到 {mail}。",
 "lic.err.unavailable": "此安裝無法安裝授權證。",
 "lic.err.unreadable": "這不是授權檔案。請貼上完整的 license.json，從 { 到 }。",
 "lic.err.unsigned": "此授權證沒有簽章。請使用收到的原始 license.json，不要修改。",

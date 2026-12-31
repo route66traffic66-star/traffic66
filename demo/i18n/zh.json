@@ -814,7 +814,7 @@
 "lic.ed_mark": "「traffic66 未注册版」水印",
 "lic.ed_clean": "无水印",
 "lic.ed_eval": "– (仅限评估，少于 32 天)",
-"lic.ed_buy": "提供订阅和买断两种许可。购买请把每个页面底部显示的安装编号发送到 {mail}。",
+"lic.ed_buy": "许可按订阅方式提供。购买请把每个页面底部显示的安装编号发送到 {mail}。",
 "lic.err.unavailable": "此安装无法安装许可证。",
 "lic.err.unreadable": "这不是许可证文件。请粘贴完整的 license.json，从 { 到 }。",
 "lic.err.unsigned": "此许可证没有签名。请使用收到的原始 license.json，不要修改。",

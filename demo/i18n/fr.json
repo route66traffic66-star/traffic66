@@ -814,7 +814,7 @@
 "lic.ed_mark": "mention « traffic66 NON ENREGISTRÉ »",
 "lic.ed_clean": "sans mention",
 "lic.ed_eval": "– (évaluation uniquement, moins de 32 jours)",
-"lic.ed_buy": "Licence par abonnement ou perpétuelle. Pour acheter, envoyez le numéro d'installation affiché en bas de chaque page à {mail}.",
+"lic.ed_buy": "Licence par abonnement. Pour acheter, envoyez le numéro d'installation affiché en bas de chaque page à {mail}.",
 "lic.err.unavailable": "Cette installation ne peut pas recevoir de licence.",
 "lic.err.unreadable": "Ce n’est pas un fichier de licence. Collez tout le license.json, de { à }.",
 "lic.err.unsigned": "Cette licence n’a pas de signature. Utilisez le license.json reçu, sans le modifier.",

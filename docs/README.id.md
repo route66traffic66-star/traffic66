@@ -210,4 +210,4 @@ Di antarmuka web: **Bantuan** di menu. Di GitHub: [MANUAL.id.md](MANUAL.id.md)
 | White label (nama produk Anda sendiri) | – | – | – | ✓ |
 | Harga | gratis | hubungi kami | hubungi kami | hubungi kami |
 
-Lisensi langganan atau permanen. Untuk membeli, kirim nomor instalasi yang tampil di bagian bawah setiap halaman ke route66traffic66@gmail.com.
+Lisensi langganan. Untuk membeli, kirim nomor instalasi yang tampil di bagian bawah setiap halaman ke route66traffic66@gmail.com.

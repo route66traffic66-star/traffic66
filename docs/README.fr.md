@@ -210,4 +210,4 @@ Dans l'interface web : **Aide** dans le menu. Sur GitHub : [MANUAL.fr.md](MANUAL
 | Marque blanche (votre propre nom de produit) | – | – | – | ✓ |
 | Prix | gratuit | sur demande | sur demande | sur demande |
 
-Licence par abonnement ou perpétuelle. Pour acheter, envoyez le numéro d'installation affiché en bas de chaque page à route66traffic66@gmail.com.
+Licence par abonnement. Pour acheter, envoyez le numéro d'installation affiché en bas de chaque page à route66traffic66@gmail.com.

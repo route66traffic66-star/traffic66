@@ -3,6 +3,11 @@
 The release notes on GitHub are taken from this file: the section whose
 heading is the version number.
 
+## 2.34.14
+
+- Fix: a word typed where only options belong is now refused and named, instead of being silently ignored along with every option after it; NetFlow v9 packets that arrive before their template no longer count as lost; the default password with spaces around it can no longer be set as a new password; gen-token says when the licence does not cover API tokens; help and demo links point at the current account; and the demo billing answers keep their recorded dates.
+- The licence is described as a subscription; licences already issued keep working as they are.
+
 ## 2.34.13
 
 - Fix: the syslog, directory sign-in, cleanup, platform-link, read-only account, capture-file and account pages now send their requests the same way as the rest of the interface, so a signed-out session or a lost connection is reported the same everywhere instead of each page guessing; the billing, ledger, library and trust pages share that path too, and every CSV export is held to the one safe writer by a test.

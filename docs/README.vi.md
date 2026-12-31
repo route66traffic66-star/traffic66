@@ -210,4 +210,4 @@ Trong giao diện web: **Trợ giúp** trên menu. Trên GitHub: [MANUAL.vi.md](
 | Nhãn trắng (tên sản phẩm của bạn) | – | – | – | ✓ |
 | Giá | miễn phí | liên hệ | liên hệ | liên hệ |
 
-Giấy phép thuê bao hoặc vĩnh viễn. Để mua, hãy gửi số cài đặt hiển thị ở cuối mỗi trang tới route66traffic66@gmail.com.
+Giấy phép thuê bao. Để mua, hãy gửi số cài đặt hiển thị ở cuối mỗi trang tới route66traffic66@gmail.com.

@@ -210,4 +210,4 @@ In der Weboberfläche: **Hilfe** im Menü. Auf GitHub: [MANUAL.de.md](MANUAL.de.
 | White Label (Ihr eigener Produktname) | – | – | – | ✓ |
 | Preis | kostenlos | auf Anfrage | auf Anfrage | auf Anfrage |
 
-Abonnement oder unbefristete Lizenz. Zum Kauf senden Sie die Installationsnummer aus der Fußzeile jeder Seite an route66traffic66@gmail.com.
+Lizenz im Abonnement. Zum Kauf senden Sie die Installationsnummer aus der Fußzeile jeder Seite an route66traffic66@gmail.com.

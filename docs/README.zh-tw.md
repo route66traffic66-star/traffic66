@@ -207,4 +207,4 @@ Web 介面選單中的 **說明**；GitHub 上： [MANUAL.zh-tw.md](MANUAL.zh-tw
 | 白標（使用你自己的產品名稱） | – | – | – | ✓ |
 | 價格 | 免費 | 聯絡購買 | 聯絡購買 | 聯絡購買 |
 
-提供訂閱與買斷兩種授權。購買請把每個頁面底部顯示的安裝編號寄到 route66traffic66@gmail.com。
+授權以訂閱方式提供。購買請把每個頁面底部顯示的安裝編號寄到 route66traffic66@gmail.com。

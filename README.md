@@ -193,4 +193,4 @@ Web UI: **Help** in the menu. GitHub: [MANUAL.md](docs/MANUAL.md)
 | White label (your own product name) | – | – | – | ✓ |
 | Price | free | contact us | contact us | contact us |
 
-Subscription or perpetual licence. To buy, send the installation number shown at the foot of every page to route66traffic66@gmail.com.
+Subscription licence. To buy, send the installation number shown at the foot of every page to route66traffic66@gmail.com.

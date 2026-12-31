@@ -814,7 +814,7 @@
 "lic.ed_mark": "tanda \"traffic66 BELUM TERDAFTAR\"",
 "lic.ed_clean": "tanpa tanda",
 "lic.ed_eval": "– (hanya evaluasi, kurang dari 32 hari)",
-"lic.ed_buy": "Lisensi langganan atau permanen. Untuk membeli, kirim nomor instalasi yang tampil di bagian bawah setiap halaman ke {mail}.",
+"lic.ed_buy": "Lisensi langganan. Untuk membeli, kirim nomor instalasi yang tampil di bagian bawah setiap halaman ke {mail}.",
 "lic.err.unavailable": "Instalasi ini tidak dapat menerima lisensi.",
 "lic.err.unreadable": "Ini bukan file lisensi. Tempel seluruh license.json, dari { sampai }.",
 "lic.err.unsigned": "Lisensi ini tidak memiliki tanda tangan. Gunakan license.json yang Anda terima tanpa diubah.",

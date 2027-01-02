@@ -235,7 +235,7 @@ After=network-online.target
 User=traffic66
 ExecStart=/opt/traffic66/traffic66 -data /var/lib/traffic66
 Restart=on-failure
-MemoryMax=2G
+MemoryMax=8G
 #AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN   # only for local capture
 
 [Install]
@@ -832,6 +832,29 @@ http:
         servers:
           - url: http://127.0.0.1:8066
 ```
+
+<a id="how-much-traffic-it-handles"></a>
+
+### Cuánto tráfico puede procesar
+
+Lo que cuenta es el número de registros, no la velocidad de los enlaces. Un registro es un registro de flujo NetFlow o IPFIX, o una muestra sFlow; al pie del resumen se ve cuántos llegan por segundo (**Entrada**). Con estas tasas no se perdió ningún registro:
+
+| Formato | Páginas web | Registros por segundo | Duración de la medición | Archivados completados (registros) |
+|---|---|---|---|---|
+| NetFlow v9 | ninguna abierta | 10 000 | 84 min | 1 (2 768 142) |
+| IPFIX | ninguna abierta | 10 000 | 93 min | 1 (24 458 300) |
+| sFlow | ninguna abierta | 10 000 | 92 min | 1 (20 886 720) |
+| NetFlow v9 | tres personas abriendo páginas todo el tiempo | 5 000 | 95 min | 2 (25 811 670) |
+| sFlow | tres personas abriendo páginas todo el tiempo | 5 000 | 58 min | 1 (11 574 480) |
+
+Medido en enero de 2027 con NetFlow v9, IPFIX y sFlow y las opciones por defecto en un servidor en la nube con 4 vCPU (Intel Xeon, 2,6 GHz), 16 GB de memoria y SSD, con 10 equipos enviando. Una máquina más pequeña procesa menos.
+
+- **Archivado:** unos minutos después de cada hora en punto, traffic66 archiva los registros de esa hora; mientras tanto, los nuevos se guardan como siempre. Con 10 000 registros IPFIX por segundo, archivar 24 458 300 registros tardó 3 minutos.
+- **Las páginas también cuentan:** una página lee los registros de su periodo y, mientras dura una consulta larga, los nuevos esperan en memoria. Con 10 000 registros por segundo y tres personas abriendo páginas todo el tiempo, la memoria de la base de datos se agotó una vez en 46 minutos: traffic66 se reinició solo y se perdieron unos 50 segundos de registros.
+- **Sin confirmar:** el archivado de una hora entera con 10 000 registros por segundo, es decir, 36 000 000 registros. El mayor archivado completado sin pérdidas con esa tasa tenía 24 458 300. No se midieron tasas más altas.
+- **Para comprobarlo:** **Descartados**, al pie del resumen, y `traffic66_records_dropped_total` en `/metrics` cuentan cada registro para el que traffic66 no tuvo sitio. Mientras sigan en 0, da abasto.
+- **Memoria y disco:** se recomienda reservar 8 GB de memoria para traffic66, como hace `MemoryMax=8G` en el ejemplo de servicio de Linux. Archivar unos 40 000 000 registros necesita unos 6 GB de disco libre durante esos minutos. El detalle de flujos de un día ocupa unos 32 GB con 10 000 registros por segundo; los resúmenes se suman a eso.
+- **Como velocidad de enlace** (calculado, no medido): las muestras sFlow por segundo son los paquetes por segundo divididos entre la tasa de muestreo. 10 000 muestras por segundo con 1 de cada 4 096 equivalen a unos 260 Gbit/s con paquetes de 800 bytes.
 
 <a id="monitoring"></a>
 

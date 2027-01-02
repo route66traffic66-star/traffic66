@@ -3,6 +3,14 @@
 The release notes on GitHub are taken from this file: the section whose
 heading is the version number.
 
+## 2.34.15
+
+- Fix: new records go on being stored while the records of the past hour are archived. Archiving, a few minutes after every full hour, held up all writing until it was done; from about 2,000 records a second it took longer than the new records could wait in memory, and some were dropped every hour.
+- Fix: a page, a bill or a detection run that reads an hour at the moment it is archived no longer finds it missing or half there, and deleting all data at that moment deletes that hour too.
+- Fix: stopping traffic66 while it archives gives the archiving up promptly and is a clean stop; what had not been committed is archived after the next start. A power cut during or just after archiving no longer loses the hour's records or their part in the summaries, and leaves no file behind that nothing names.
+- Fix: archiving an hour of many millions of records needs far less memory and disk space. It goes in parts of a few minutes of records, each in a file of its own. A part that finds no room keeps its records in the database and is archived at the next try, five minutes later. An hour of up to eight million records is still one file.
+- The manual says how much traffic traffic66 handles, as measured, and recommends 8 GB of memory for it; its Linux service example is set to that.
+
 ## 2.34.14
 
 - Fix: a word typed where only options belong is now refused and named, instead of being silently ignored along with every option after it; NetFlow v9 packets that arrive before their template no longer count as lost; the default password with spaces around it can no longer be set as a new password; gen-token says when the licence does not cover API tokens; help and demo links point at the current account; and the demo billing answers keep their recorded dates.

@@ -233,7 +233,7 @@ After=network-online.target
 User=traffic66
 ExecStart=/opt/traffic66/traffic66 -data /var/lib/traffic66
 Restart=on-failure
-MemoryMax=2G
+MemoryMax=8G
 #AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN   # only for local capture
 
 [Install]
@@ -836,6 +836,29 @@ http:
         servers:
           - url: http://127.0.0.1:8066
 ```
+
+<a id="how-much-traffic-it-handles"></a>
+
+### Wie viel Verkehr es verarbeitet
+
+Entscheidend ist die Zahl der Datensätze, nicht die Geschwindigkeit der Leitungen. Ein Datensatz ist ein Flow-Datensatz von NetFlow oder IPFIX oder ein sFlow-Sample; wie viele pro Sekunde ankommen, steht unten in der Übersicht (**Eingang**). Bei diesen Raten ging kein Datensatz verloren:
+
+| Format | Webseiten | Datensätze pro Sekunde | Messdauer | Abgeschlossene Archivierungen (Datensätze) |
+|---|---|---|---|---|
+| NetFlow v9 | keine geöffnet | 10.000 | 84 min | 1 (2.768.142) |
+| IPFIX | keine geöffnet | 10.000 | 93 min | 1 (24.458.300) |
+| sFlow | keine geöffnet | 10.000 | 92 min | 1 (20.886.720) |
+| NetFlow v9 | drei Personen öffnen ständig Seiten | 5.000 | 95 min | 2 (25.811.670) |
+| sFlow | drei Personen öffnen ständig Seiten | 5.000 | 58 min | 1 (11.574.480) |
+
+Gemessen im Januar 2027 mit NetFlow v9, IPFIX und sFlow und Standardoptionen auf einem Cloud-Server mit 4 vCPUs (Intel Xeon, 2,6 GHz), 16 GB Arbeitsspeicher und SSD; 10 Geräte sendeten. Eine kleinere Maschine schafft weniger.
+
+- **Archivieren:** Einige Minuten nach jeder vollen Stunde archiviert traffic66 die Datensätze dieser Stunde; neue werden währenddessen wie gewohnt gespeichert. Bei 10.000 IPFIX-Datensätzen pro Sekunde dauerte das Archivieren von 24.458.300 Datensätzen 3 Minuten.
+- **Auch Seiten zählen:** Eine Seite liest die Datensätze ihres Zeitraums, und während einer langen Abfrage warten neue Datensätze im Speicher. Bei 10.000 Datensätzen pro Sekunde und drei Personen, die ständig Seiten öffneten, ging der Speicher der Datenbank einmal in 46 Minuten aus: traffic66 startete sich selbst neu, und rund 50 Sekunden an Datensätzen gingen verloren.
+- **Nicht bestätigt:** das Archivieren einer ganzen Stunde bei 10.000 Datensätzen pro Sekunde, also von 36.000.000 Datensätzen. Die größte Archivierung, die bei dieser Rate ohne Verlust abgeschlossen wurde, umfasste 24.458.300. Höhere Raten wurden nicht gemessen.
+- **So prüfen Sie es:** **Verworfen** unten in der Übersicht und `traffic66_records_dropped_total` in `/metrics` zählen jeden Datensatz, für den traffic66 keinen Platz mehr hatte. Solange dort 0 steht, kommt es mit.
+- **Arbeitsspeicher und Platte:** Empfohlen sind 8 GB Arbeitsspeicher für traffic66, wie mit `MemoryMax=8G` im Linux-Dienst-Beispiel. Das Archivieren von rund 40.000.000 Datensätzen braucht in diesen Minuten rund 6 GB freien Plattenplatz. Die Flow-Details eines Tages belegen bei 10.000 Datensätzen pro Sekunde etwa 32 GB; die Zusammenfassungen kommen hinzu.
+- **Als Leitungsgeschwindigkeit** (berechnet, nicht gemessen): Die sFlow-Samples pro Sekunde sind die Pakete pro Sekunde geteilt durch die Sampling-Rate. 10.000 Samples pro Sekunde bei 1:4.096 entsprechen bei Paketen von 800 Byte etwa 260 Gbit/s.
 
 <a id="monitoring"></a>
 

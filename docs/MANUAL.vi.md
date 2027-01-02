@@ -234,7 +234,7 @@ After=network-online.target
 User=traffic66
 ExecStart=/opt/traffic66/traffic66 -data /var/lib/traffic66
 Restart=on-failure
-MemoryMax=2G
+MemoryMax=8G
 #AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN   # only for local capture
 
 [Install]
@@ -817,6 +817,29 @@ http:
         servers:
           - url: http://127.0.0.1:8066
 ```
+
+<a id="how-much-traffic-it-handles"></a>
+
+### Xử lý được bao nhiêu lưu lượng
+
+Điều quyết định là số bản ghi, không phải tốc độ đường truyền. Một bản ghi là một bản ghi luồng NetFlow hoặc IPFIX, hoặc một mẫu sFlow; cuối trang tổng quan cho biết mỗi giây có bao nhiêu bản ghi đến (**Thu nhận**). Ở các mức sau không mất bản ghi nào:
+
+| Định dạng | Trang web | Bản ghi mỗi giây | Thời gian đo | Số lần lưu trữ hoàn tất (bản ghi) |
+|---|---|---|---|---|
+| NetFlow v9 | không ai mở trang | 10.000 | 84 phút | 1 (2.768.142) |
+| IPFIX | không ai mở trang | 10.000 | 93 phút | 1 (24.458.300) |
+| sFlow | không ai mở trang | 10.000 | 92 phút | 1 (20.886.720) |
+| NetFlow v9 | ba người liên tục mở trang | 5.000 | 95 phút | 2 (25.811.670) |
+| sFlow | ba người liên tục mở trang | 5.000 | 58 phút | 1 (11.574.480) |
+
+Đo vào tháng 1 năm 2027 với NetFlow v9, IPFIX và sFlow cùng các tùy chọn mặc định, trên máy chủ đám mây có 4 vCPU (Intel Xeon, 2,6 GHz), 16 GB bộ nhớ và SSD, với 10 thiết bị gửi dữ liệu. Máy nhỏ hơn xử lý được ít hơn.
+
+- **Lưu trữ:** vài phút sau mỗi giờ tròn, traffic66 lưu trữ các bản ghi của giờ đó; trong lúc đó bản ghi mới vẫn được ghi như thường. Ở 10.000 bản ghi IPFIX mỗi giây, lưu trữ 24.458.300 bản ghi mất 3 phút.
+- **Mở trang cũng tốn năng lực:** một trang đọc các bản ghi trong khoảng thời gian của nó, và khi truy vấn kéo dài, bản ghi mới phải chờ trong bộ nhớ. Ở 10.000 bản ghi mỗi giây với ba người liên tục mở trang, cơ sở dữ liệu đã hết bộ nhớ một lần trong 46 phút: traffic66 tự khởi động lại và mất khoảng 50 giây bản ghi.
+- **Chưa xác nhận:** lưu trữ trọn một giờ ở 10.000 bản ghi mỗi giây, tức 36.000.000 bản ghi. Lần lưu trữ lớn nhất hoàn tất mà không mất bản ghi nào ở mức đó có 24.458.300. Chưa đo các mức cao hơn.
+- **Cách kiểm tra:** **Bị loại bỏ** ở cuối trang tổng quan và `traffic66_records_dropped_total` trong `/metrics` đếm mọi bản ghi mà traffic66 không còn chỗ để nhận. Chừng nào vẫn là 0 thì traffic66 còn theo kịp.
+- **Bộ nhớ và đĩa:** nên dành 8 GB bộ nhớ cho traffic66, như `MemoryMax=8G` trong ví dụ dịch vụ Linux. Việc lưu trữ khoảng 40.000.000 bản ghi cần khoảng 6 GB đĩa trống trong vài phút đó. Chi tiết luồng của một ngày chiếm khoảng 32 GB ở 10.000 bản ghi mỗi giây; dữ liệu tổng hợp tính thêm.
+- **Quy ra tốc độ đường truyền** (tính toán, không phải đo): số mẫu sFlow mỗi giây bằng số gói mỗi giây chia cho tỷ lệ lấy mẫu. 10.000 mẫu mỗi giây với tỷ lệ 1:4.096 tương đương khoảng 260 Gbit/s khi gói dài 800 byte.
 
 <a id="monitoring"></a>
 

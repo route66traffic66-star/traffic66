@@ -235,7 +235,7 @@ After=network-online.target
 User=traffic66
 ExecStart=/opt/traffic66/traffic66 -data /var/lib/traffic66
 Restart=on-failure
-MemoryMax=2G
+MemoryMax=8G
 #AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN   # only for local capture
 
 [Install]
@@ -841,6 +841,29 @@ http:
         servers:
           - url: http://127.0.0.1:8066
 ```
+
+<a id="how-much-traffic-it-handles"></a>
+
+### Quel volume de trafic il peut traiter
+
+Ce qui compte est le nombre d'enregistrements, pas le débit des liens. Un enregistrement est un enregistrement de flux NetFlow ou IPFIX, ou un échantillon sFlow ; le bas de la vue d'ensemble indique combien arrivent par seconde (**Réception**). À ces débits, aucun enregistrement n'a été perdu :
+
+| Format | Pages web | Enregistrements par seconde | Durée de la mesure | Archivages terminés (enregistrements) |
+|---|---|---|---|---|
+| NetFlow v9 | aucune ouverte | 10 000 | 84 min | 1 (2 768 142) |
+| IPFIX | aucune ouverte | 10 000 | 93 min | 1 (24 458 300) |
+| sFlow | aucune ouverte | 10 000 | 92 min | 1 (20 886 720) |
+| NetFlow v9 | trois personnes ouvrant des pages sans arrêt | 5 000 | 95 min | 2 (25 811 670) |
+| sFlow | trois personnes ouvrant des pages sans arrêt | 5 000 | 58 min | 1 (11 574 480) |
+
+Mesuré en janvier 2027 avec NetFlow v9, IPFIX et sFlow et les options par défaut, sur un serveur cloud doté de 4 vCPU (Intel Xeon, 2,6 GHz), de 16 Go de mémoire et d'un SSD, avec 10 équipements émetteurs. Une machine plus petite en traite moins.
+
+- **Archivage :** quelques minutes après chaque heure pleine, traffic66 archive les enregistrements de cette heure ; pendant ce temps, les nouveaux sont stockés comme d'habitude. À 10 000 enregistrements IPFIX par seconde, archiver 24 458 300 enregistrements a pris 3 minutes.
+- **Les pages comptent aussi :** une page lit les enregistrements de sa période, et pendant une longue requête les nouveaux attendent en mémoire. À 10 000 enregistrements par seconde, avec trois personnes ouvrant des pages sans arrêt, la mémoire de la base a manqué une fois en 46 minutes : traffic66 a redémarré de lui-même et environ 50 secondes d'enregistrements ont été perdues.
+- **Non confirmé :** l'archivage d'une heure entière à 10 000 enregistrements par seconde, soit 36 000 000 enregistrements. Le plus grand archivage terminé sans perte à ce débit en comptait 24 458 300. Aucun débit supérieur n'a été mesuré.
+- **Pour vérifier :** **Rejetés** en bas de la vue d'ensemble et `traffic66_records_dropped_total` dans `/metrics` comptent chaque enregistrement pour lequel traffic66 n'avait plus de place. Tant qu'ils restent à 0, il suit le rythme.
+- **Mémoire et disque :** prévoyez 8 Go de mémoire pour traffic66, comme le fait `MemoryMax=8G` dans l'exemple de service Linux. L'archivage d'environ 40 000 000 enregistrements demande environ 6 Go d'espace disque libre pendant ces quelques minutes. Une journée de détail des flux occupe environ 32 Go à 10 000 enregistrements par seconde ; les synthèses s'y ajoutent.
+- **En débit de lien** (calculé, non mesuré) : le nombre d'échantillons sFlow par seconde est le nombre de paquets par seconde divisé par le taux d'échantillonnage. 10 000 échantillons par seconde à 1 sur 4 096 représentent environ 260 Gbit/s avec des paquets de 800 octets.
 
 <a id="monitoring"></a>
 

@@ -218,7 +218,7 @@ After=network-online.target
 User=traffic66
 ExecStart=/opt/traffic66/traffic66 -data /var/lib/traffic66
 Restart=on-failure
-MemoryMax=2G
+MemoryMax=8G
 #AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN   # only for local capture
 
 [Install]
@@ -867,6 +867,27 @@ http:
         servers:
           - url: http://127.0.0.1:8066
 ```
+
+### How much traffic it handles
+
+What counts is the number of records, not the speed of the links. A record is one NetFlow or IPFIX flow record, or one sFlow sample; the foot of the overview shows how many arrive a second (**Ingest**). At these rates no record was lost:
+
+| Format | Web pages | Records per second | Measured for | Archives completed (records) |
+|---|---|---|---|---|
+| NetFlow v9 | none open | 10,000 | 84 min | 1 (2,768,142) |
+| IPFIX | none open | 10,000 | 93 min | 1 (24,458,300) |
+| sFlow | none open | 10,000 | 92 min | 1 (20,886,720) |
+| NetFlow v9 | three people opening pages all the time | 5,000 | 95 min | 2 (25,811,670) |
+| sFlow | three people opening pages all the time | 5,000 | 58 min | 1 (11,574,480) |
+
+Measured in January 2027 with NetFlow v9, IPFIX and sFlow and the default options on a cloud server with 4 vCPUs (Intel Xeon, 2.6 GHz), 16 GB of memory and an SSD, with 10 devices sending. A smaller machine handles less.
+
+- **Archiving:** a few minutes after every full hour traffic66 archives the records of that hour; new ones are stored as usual meanwhile. At 10,000 IPFIX records a second, archiving 24,458,300 records took 3 minutes.
+- **Pages count too:** a page reads the records of its time range, and while a long query runs, new records wait in memory. At 10,000 records a second with three people opening pages all the time, the memory of the database ran out once in 46 minutes: traffic66 restarted itself, and about 50 seconds of records were lost.
+- **Not confirmed:** archiving a whole hour at 10,000 records a second, which is 36,000,000 records. The largest archive completed without loss at that rate held 24,458,300. Higher rates were not measured.
+- **To check:** **Dropped** at the foot of the overview and `traffic66_records_dropped_total` in `/metrics` count every record traffic66 had no room for. As long as they stay at 0, it keeps up.
+- **Memory and disk:** allow traffic66 8 GB of memory, as the Linux service example does with `MemoryMax=8G`. Archiving about 40,000,000 records needs about 6 GB of free disk for those minutes. A day of flow detail takes about 32 GB at 10,000 records a second; the summaries come on top.
+- **As link speed** (calculated, not measured): the sFlow samples a second are the packets a second divided by the sampling rate. 10,000 samples a second at 1 in 4,096 are about 260 Gbit/s with packets of 800 bytes.
 
 ### Monitoring
 

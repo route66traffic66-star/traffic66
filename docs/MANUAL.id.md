@@ -234,7 +234,7 @@ After=network-online.target
 User=traffic66
 ExecStart=/opt/traffic66/traffic66 -data /var/lib/traffic66
 Restart=on-failure
-MemoryMax=2G
+MemoryMax=8G
 #AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN   # only for local capture
 
 [Install]
@@ -829,6 +829,29 @@ http:
         servers:
           - url: http://127.0.0.1:8066
 ```
+
+<a id="how-much-traffic-it-handles"></a>
+
+### Seberapa besar trafik yang bisa ditangani
+
+Yang menentukan adalah jumlah catatan, bukan kecepatan link. Satu catatan adalah satu catatan flow NetFlow atau IPFIX, atau satu sampel sFlow; bagian bawah ringkasan menunjukkan berapa yang masuk per detik (**Masuk**). Pada laju berikut tidak ada catatan yang hilang:
+
+| Format | Halaman web | Catatan per detik | Lama pengukuran | Pengarsipan selesai (catatan) |
+|---|---|---|---|---|
+| NetFlow v9 | tidak ada yang dibuka | 10.000 | 84 menit | 1 (2.768.142) |
+| IPFIX | tidak ada yang dibuka | 10.000 | 93 menit | 1 (24.458.300) |
+| sFlow | tidak ada yang dibuka | 10.000 | 92 menit | 1 (20.886.720) |
+| NetFlow v9 | tiga orang terus membuka halaman | 5.000 | 95 menit | 2 (25.811.670) |
+| sFlow | tiga orang terus membuka halaman | 5.000 | 58 menit | 1 (11.574.480) |
+
+Diukur pada Januari 2027 dengan NetFlow v9, IPFIX, dan sFlow serta opsi bawaan di server cloud dengan 4 vCPU (Intel Xeon, 2,6 GHz), memori 16 GB, dan SSD, dengan 10 perangkat yang mengirim. Mesin yang lebih kecil menangani lebih sedikit.
+
+- **Pengarsipan:** beberapa menit setelah setiap jam penuh, traffic66 mengarsipkan catatan jam itu; sementara itu catatan baru tetap disimpan seperti biasa. Pada 10.000 catatan IPFIX per detik, mengarsipkan 24.458.300 catatan memakan waktu 3 menit.
+- **Halaman juga ikut dihitung:** sebuah halaman membaca catatan pada rentang waktunya, dan selama kueri yang lama catatan baru menunggu di memori. Pada 10.000 catatan per detik dengan tiga orang yang terus membuka halaman, memori basis data sekali habis dalam 46 menit: traffic66 memulai ulang sendiri dan catatan selama sekitar 50 detik hilang.
+- **Belum dipastikan:** pengarsipan satu jam penuh pada 10.000 catatan per detik, yaitu 36.000.000 catatan. Pengarsipan terbesar yang selesai tanpa kehilangan pada laju itu berisi 24.458.300. Laju yang lebih tinggi tidak diukur.
+- **Cara memeriksa:** **Dibuang** di bagian bawah ringkasan dan `traffic66_records_dropped_total` di `/metrics` menghitung setiap catatan yang tidak tertampung oleh traffic66. Selama nilainya tetap 0, traffic66 masih sanggup.
+- **Memori dan disk:** disarankan menyediakan memori 8 GB untuk traffic66, seperti `MemoryMax=8G` di contoh layanan Linux. Pengarsipan sekitar 40.000.000 catatan memerlukan sekitar 6 GB ruang disk kosong selama beberapa menit itu. Rincian flow sehari memakan sekitar 32 GB pada 10.000 catatan per detik; data ringkasan belum termasuk.
+- **Sebagai kecepatan link** (hasil hitungan, bukan pengukuran): jumlah sampel sFlow per detik adalah jumlah paket per detik dibagi laju sampling. 10.000 sampel per detik pada 1 banding 4.096 setara dengan sekitar 260 Gbit/s dengan paket 800 byte.
 
 <a id="monitoring"></a>
 
